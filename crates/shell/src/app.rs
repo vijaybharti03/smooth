@@ -11,7 +11,7 @@ use crate::win::{self, Call, Ev};
 use smooth_compose::{Bitmap, Gfx};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Agents, Config, DiskShows, Edge, Glass, Hide, Island, MotionSpeed, MotionStyle, Seat, Theme};
+use smooth_core::config::{Agents, AppsAlign, Config, DiskShows, Edge, Glass, Hide, Island, MotionSpeed, MotionStyle, Seat, Theme};
 use smooth_core::edit::TextBox;
 use smooth_core::i18n::tr;
 use smooth_core::release::{Memory, News, Version};
@@ -1629,13 +1629,13 @@ impl App {
         let island = match &what {
             What::Widget(i) => *i,
             What::Weather | What::Quick(_) => Island::Status,
-            What::Start if self.st.cfg.bar.floating_panels || self.st.cfg.bar.apps_right => Island::Apps,
+            What::Start if self.st.cfg.bar.floating_panels || self.st.cfg.bar.apps_align != AppsAlign::Center => Island::Apps,
             What::Windows(_) => Island::Apps,
             _ => Island::Pill,
         };
         let from = from.or_else(|| {
             let s = self.screen(monitor)?;
-            if !self.st.cfg.bar.floating_panels && !(self.st.cfg.bar.apps_right && what == What::Start) || crate::overlay::panel_owner(&what).is_none() {
+            if !self.st.cfg.bar.floating_panels && !(self.st.cfg.bar.apps_align != AppsAlign::Center && what == What::Start) || crate::overlay::panel_owner(&what).is_none() {
                 return s.island(island).or_else(|| s.island(Island::Pill));
             }
             // Keyboard shortcuts and deeper Quick settings pages use the same button as a click.

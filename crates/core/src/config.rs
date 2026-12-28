@@ -17,6 +17,10 @@ macro_rules! choice {
 
 choice!(Edge { Bottom, Top });
 choice!(
+    /// Where the Apps island (Start/search and open apps) and the Start/search panel sit.
+    AppsAlign { Right, Center, Left }
+);
+choice!(
     /// Which open apps the bar of a screen shows, when there is one on every screen. `MainAndOwn`: all of them on the
     /// main one, elsewhere those with a window there. `Own`: on each those with a window there; pins stay on the main one.
     AppsOn { Everywhere, MainAndOwn, Own }
@@ -190,8 +194,12 @@ pub struct Bar {
     pub apps_on: AppsOn,
     /// Open panels beside the bar without moving its islands.
     pub floating_panels: bool,
-    /// Keep the Apps island (Start/search and open apps) and the Start/search panel on the right side.
-    pub apps_right: bool,
+    /// Where the Apps island (Start/search and open apps) and the Start/search panel sit.
+    pub apps_align: AppsAlign,
+    /// Let any island be dragged and stay where it is dropped instead of snapping back to the centre.
+    pub free_place: bool,
+    /// Saved horizontal positions (0.0 left edge to 1.0 right edge) when islands are placed freely.
+    pub positions: BTreeMap<Island, f32>,
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
@@ -346,7 +354,9 @@ impl Default for Bar {
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
-            apps_right: true,
+            apps_align: AppsAlign::Right,
+            free_place: true,
+            positions: BTreeMap::new(),
             hide: Hide::Never,
             reserve_space: true,
             icon_size: 26.0,
@@ -460,6 +470,10 @@ impl Config {
         }
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
+        self.bar.positions.retain(|_, v| v.is_finite());
+        for v in self.bar.positions.values_mut() {
+            *v = v.clamp(0.0, 1.0);
+        }
         if !matches!(self.look.accent.as_str(), "" | "windows") && Color::parse(&self.look.accent).is_none() {
             self.look.accent.clear();
         }
@@ -500,12 +514,17 @@ mod tests {
         c.weather.town = Some(Town { name: "Łódź".into(), region: "PL".into(), lat: 51.7, lon: 19.4 });
         c.bar.pins = Some(vec!["a".into()]);
         assert!(!Config::parse("[bar]\nall_screens = false").bar.floating_panels);
-        assert!(Config::parse("[bar]\nall_screens = false").bar.apps_right);
+        assert_eq!(Config::parse("[bar]\nall_screens = false").bar.apps_align, AppsAlign::Right);
+        assert!(Config::parse("[bar]\nall_screens = false").bar.free_place);
         c.bar.floating_panels = true;
-        c.bar.apps_right = false;
+        c.bar.apps_align = AppsAlign::Left;
+        c.bar.free_place = false;
+        c.bar.positions.insert(Island::Pill, 0.25);
         assert!(!c.bar.order.contains(&Island::ShowDesktop));
         c.bar.order.push(Island::ShowDesktop);
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+        let clamped = Config::parse("[bar.positions]\npill = 1.5\ncpu = -0.2\n");
+        assert_eq!((clamped.bar.positions[&Island::Pill], clamped.bar.positions[&Island::Cpu]), (1.0, 0.0));
     }
 
     #[test]

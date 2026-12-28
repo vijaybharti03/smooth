@@ -8,7 +8,7 @@ use crate::ui::Role;
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::{Bar, Island};
+use smooth_core::config::{AppsAlign, Bar, Island};
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
 use smooth_core::layout::{drop_index, move_item};
@@ -138,7 +138,7 @@ impl App {
                         self.grab = Grab::App(key, h);
                         self.drag_app(n, x);
                     }
-                    (Slot::Bar(i), None) if far > ISLAND_DRAG && *i != Island::Pill && !(*i == Island::Apps && self.st.cfg.bar.apps_right) && self.shown.panel.is_none() => {
+                    (Slot::Bar(i), None) if far > ISLAND_DRAG && self.can_drag(*i) && self.shown.panel.is_none() => {
                         let i = *i;
                         let place = *place;
                         self.hide_tip();
@@ -589,11 +589,30 @@ impl App {
             self.set(|c| c.bar.pins = Some(pins));
         }
     }
+    fn can_drag(&self, i: Island) -> bool {
+        self.st.cfg.bar.free_place || (i != Island::Pill && !(i == Island::Apps && self.st.cfg.bar.apps_align != AppsAlign::Center))
+    }
     fn drag_island(&mut self, n: usize, i: Island, x: f32) {
         self.shown.held = Some((i, x));
         self.dirty |= topic::VIEW;
+        if self.st.cfg.bar.free_place {
+            let width = self.screens[n].ctx.w;
+            let mut positions = if self.st.cfg.bar.positions.is_empty() {
+                self.screens[n].bar.iter().map(|b| (b.0, crate::layout::fraction(b.1.rect.x, b.1.rect.w, width))).collect()
+            } else {
+                self.st.cfg.bar.positions.clone()
+            };
+            if let Some(b) = self.screens[n].bar.iter().find(|b| b.0 == i) {
+                positions.insert(i, crate::layout::fraction(x - b.1.rect.w / 2.0, b.1.rect.w, width));
+            }
+            if positions != self.st.cfg.bar.positions {
+                self.set(|c| c.bar.positions = positions);
+            }
+            return;
+        }
         // The first island to the right of the pointer comes after it.
-        let next = self.screens[n].bar.iter().filter(|b| b.0 != i && !(b.0 == Island::Apps && self.st.cfg.bar.apps_right) && b.1.rect.cx() > x).min_by(|a, b| a.1.rect.x.total_cmp(&b.1.rect.x)).map(|b| b.0);
+        let fixed_apps = self.st.cfg.bar.apps_align != AppsAlign::Center;
+        let next = self.screens[n].bar.iter().filter(|b| b.0 != i && !(b.0 == Island::Apps && fixed_apps) && b.1.rect.cx() > x).min_by(|a, b| a.1.rect.x.total_cmp(&b.1.rect.x)).map(|b| b.0);
         let mut order = self.st.cfg.bar.order.clone();
         order.retain(|o| *o != i);
         let at = next.and_then(|k| order.iter().position(|o| *o == k)).unwrap_or(order.len());

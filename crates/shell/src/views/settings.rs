@@ -249,7 +249,27 @@ fn rows(l: &mut List, p: Page) {
                 );
             }
             l.toggle(tr("Floating panels"), tr("Open panels without moving the icons on the bar"), cfg.bar.floating_panels, |c| c.bar.floating_panels ^= true);
-            l.toggle(tr("Apps and search on the right"), tr("Keep the Apps island and Start panel on the right side"), cfg.bar.apps_right, |c| c.bar.apps_right ^= true);
+            let set_align = |align: AppsAlign, pos: f32| {
+                Act::Set(Rc::new(move |c| {
+                    c.bar.apps_align = align;
+                    if c.bar.free_place && !c.bar.positions.is_empty() {
+                        c.bar.positions.insert(Island::Apps, pos);
+                    }
+                }))
+            };
+            l.choose(
+                tr("Apps and search"),
+                tr("Where the Apps island and Start panel sit"),
+                &[
+                    (tr("Left").into(), cfg.bar.apps_align == AppsAlign::Left, set_align(AppsAlign::Left, 0.0)),
+                    (tr("Center").into(), cfg.bar.apps_align == AppsAlign::Center, set_align(AppsAlign::Center, 0.5)),
+                    (tr("Right").into(), cfg.bar.apps_align == AppsAlign::Right, set_align(AppsAlign::Right, 1.0)),
+                ],
+            );
+            l.toggle(tr("Place islands freely"), tr("Drag any island anywhere without snapping to the center"), cfg.bar.free_place, |c| c.bar.free_place ^= true);
+            if !cfg.bar.positions.is_empty() {
+                l.button(tr("Island positions"), tr("Return all islands to the default layout"), tr("Reset"), Act::Set(Rc::new(|c| c.bar.positions.clear())));
+            }
             l.pick(
                 tr("Hide by itself"),
                 tr("Touch the screen edge to bring it back"),

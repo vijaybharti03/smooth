@@ -9,7 +9,7 @@ use crate::win;
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
-use smooth_core::config::{Edge, Island};
+use smooth_core::config::{AppsAlign, Edge, Island};
 use smooth_core::{rect, Rect};
 use smooth_motion::Motion;
 use smooth_platform::taskbar::Strip;
@@ -46,7 +46,7 @@ pub struct Cargo {
 
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
-    if st.cfg.bar.floating_panels || st.cfg.bar.apps_right && *w == What::Start {
+    if st.cfg.bar.floating_panels || st.cfg.bar.apps_align != AppsAlign::Center && *w == What::Start {
         None
     } else {
         panel_owner(w)
@@ -340,7 +340,7 @@ impl Overlay {
         }
         if let Some((i, x)) = shown.held {
             if let Some(p) = places.iter_mut().find(|p| p.0 == i) {
-                p.1.x = x - p.1.w / 2.0;
+                p.1.x = (x - p.1.w / 2.0).clamp(layout::MARGIN, (self.ctx.w - layout::MARGIN - p.1.w).max(layout::MARGIN));
             }
         }
         let bottom = st.cfg.bar.edge == Edge::Bottom;
@@ -414,7 +414,8 @@ impl Overlay {
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
                 What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
-                What::Start if st.cfg.bar.apps_right => layout::right(st, cx.ctx, s),
+                What::Start if st.cfg.bar.apps_align == AppsAlign::Left => layout::left(st, cx.ctx, s),
+                What::Start if st.cfg.bar.apps_align == AppsAlign::Right => layout::right(st, cx.ctx, s),
                 w if st.cfg.bar.floating_panels && panel_owner(w).is_some() => layout::popover(st, cx.ctx, p.from, s),
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
             }
@@ -990,11 +991,11 @@ mod tests {
     fn floating_panels_leave_their_islands_in_place() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
-        for apps_right in [false, true] {
-            st.cfg.bar.apps_right = apps_right;
+        for align in AppsAlign::ALL.iter().copied() {
+            st.cfg.bar.apps_align = align;
             for floating in [false, true, false] {
                 st.cfg.bar.floating_panels = floating;
-                assert_eq!(grows_from(&st, &What::Start), (!floating && !apps_right).then_some(Island::Pill));
+                assert_eq!(grows_from(&st, &What::Start), (!floating && align == AppsAlign::Center).then_some(Island::Pill));
                 for what in [What::Home, What::Clips, What::Code, What::Shot, What::Update] {
                     assert_eq!(grows_from(&st, &what), (!floating).then_some(Island::Pill));
                 }

@@ -3,7 +3,7 @@ use crate::state::State;
 use crate::ui::Ctx;
 use crate::views::bar;
 use smooth_compose::painter::Shared;
-use smooth_core::config::{Edge, Island};
+use smooth_core::config::{AppsAlign, Edge, Island};
 use smooth_core::layout::{fit_apps, grow, row, Item, Placed};
 use smooth_core::{rect, Rect};
 use std::cmp::Ordering;
@@ -38,76 +38,134 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
         i.w = bar::size(st, sh, *ctx, Island::Apps).0;
     }
-    // At the end of the row, the button for the desktop goes to the corner, where Windows has its own.
-    // With `apps_right`, the Apps island stays on the right side too (immediately left of ShowDesktop, if shown).
-    let corner = items.pop_if(|i| i.kind == Island::ShowDesktop).map(|i| Placed { kind: i.kind, x: (ctx.w - MARGIN - i.w).floor(), w: i.w });
-    let right_apps = if st.cfg.bar.apps_right { items.iter().position(|i| i.kind == Island::Apps).map(|at| items.remove(at)) } else { None };
-    let mut placed = row(&items, ctx.w, GAP);
-    let (mut pinned_apps, mut corner) = if let Some(apps) = right_apps {
-        let at_corner = corner.map(|c| Placed { kind: apps.kind, x: (c.x - GAP - apps.w).floor(), w: apps.w });
-        let at_edge = Placed { kind: apps.kind, x: (ctx.w - MARGIN - apps.w).floor(), w: apps.w };
-        let mut use_corner = false;
-        if let (Some(a), Some(_)) = (at_corner, corner) {
-            shift_left(&mut placed, a.x);
-            use_corner = placed.last().is_none_or(|p| p.x + p.w + GAP <= a.x);
+    // When islands have been placed freely, keep each one where it was dropped and resolve only overlaps.
+    let placed = if st.cfg.bar.free_place && !st.cfg.bar.positions.is_empty() {
+        let mut placed: Vec<Placed<Island>> = items
+            .iter()
+            .map(|i| {
+                let default = match i.kind {
+                    Island::Apps if st.cfg.bar.apps_align == AppsAlign::Left => 0.0,
+                    Island::Apps if st.cfg.bar.apps_align == AppsAlign::Right => 1.0,
+                    Island::ShowDesktop => 1.0,
+                    _ => 0.5,
+                };
+                let f = st.cfg.bar.positions.get(&i.kind).copied().unwrap_or(default);
+                Placed { kind: i.kind, x: x_of(f, i.w, ctx.w), w: i.w }
+            })
+            .collect();
+        spread(&mut placed, ctx.w, GAP, MARGIN);
+        if let Some((i, s)) = grown {
+            let f = st.cfg.bar.positions.get(&i).copied().unwrap_or(0.5);
+            let hold = if f < 0.35 { 0.0 } else if f > 0.65 { 1.0 } else { 0.5 };
+            placed = make_room(placed, i, s.0, hold, ctx.w, GAP, MARGIN);
         }
-        if use_corner {
-            (at_corner, corner)
-        } else {
-            if let Some(c) = corner {
-                items.push(Item { kind: c.kind, w: c.w });
-            }
-            placed = row(&items, ctx.w, GAP);
-            shift_left(&mut placed, at_edge.x);
-            (Some(at_edge), None)
-        }
+        placed
     } else {
-        let corner = corner.filter(|c| {
-            let room = placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x);
-            if !room {
-                items.push(Item { kind: c.kind, w: c.w });
-                placed = row(&items, ctx.w, GAP);
-            }
-            room
-        });
-        (None, corner)
-    };
-    if let Some((i, s)) = grown {
-        // A panel stays over its island, and one from the side opens away from the pill.
-        let at = order.iter().position(|o| *o == i).unwrap_or(mid);
-        let hold = match at.cmp(&mid) {
-            Ordering::Less => 1.0,
-            Ordering::Equal => 0.5,
-            Ordering::Greater => 0.0,
-        };
-        if let Some(a) = pinned_apps {
-            let edge_apps = if corner.is_some() { Placed { kind: a.kind, x: (ctx.w - MARGIN - a.w).floor(), w: a.w } } else { a };
-            if placed.iter().any(|p| p.kind == i) {
-                if a.x - GAP - MARGIN >= s.0 {
-                    placed = grow(&placed, i, s.0, hold, a.x - GAP + MARGIN, GAP, MARGIN);
-                } else if edge_apps.x - GAP - MARGIN >= s.0 {
-                    corner = None;
-                    pinned_apps = Some(edge_apps);
-                    placed = grow(&placed, i, s.0, hold, edge_apps.x - GAP + MARGIN, GAP, MARGIN);
+        // At the end of the row, the button for the desktop goes to the corner, where Windows has its own.
+        // With `apps_align` Left or Right, the Apps island stays on that side too (immediately left of ShowDesktop on the right).
+        let corner = items.pop_if(|i| i.kind == Island::ShowDesktop).map(|i| Placed { kind: i.kind, x: (ctx.w - MARGIN - i.w).floor(), w: i.w });
+        let align = st.cfg.bar.apps_align;
+        let pinned_item = if align != AppsAlign::Center { items.iter().position(|i| i.kind == Island::Apps).map(|at| items.remove(at)) } else { None };
+        let mut placed = row(&items, ctx.w, GAP);
+        let (mut pinned_apps, mut corner) = match (align, pinned_item) {
+            (AppsAlign::Right, Some(apps)) => {
+                let at_corner = corner.map(|c| Placed { kind: apps.kind, x: (c.x - GAP - apps.w).floor(), w: apps.w });
+                let at_edge = Placed { kind: apps.kind, x: (ctx.w - MARGIN - apps.w).floor(), w: apps.w };
+                let mut use_corner = false;
+                if let (Some(a), Some(_)) = (at_corner, corner) {
+                    shift_into(&mut placed, MARGIN, a.x - GAP);
+                    use_corner = placed.last().is_none_or(|p| p.x + p.w + GAP <= a.x);
+                }
+                if use_corner {
+                    (at_corner, corner)
                 } else {
-                    corner = None;
-                    pinned_apps = None;
-                    placed = grow(&placed, i, s.0, hold, ctx.w, GAP, MARGIN);
+                    if let Some(c) = corner {
+                        items.push(Item { kind: c.kind, w: c.w });
+                    }
+                    placed = row(&items, ctx.w, GAP);
+                    shift_into(&mut placed, MARGIN, at_edge.x - GAP);
+                    (Some(at_edge), None)
+                }
+            }
+            (AppsAlign::Left, Some(apps)) => {
+                let at_left = Placed { kind: apps.kind, x: MARGIN, w: apps.w };
+                let min_x = at_left.x + at_left.w + GAP;
+                let max_x = corner.map_or(ctx.w - MARGIN, |c| c.x - GAP);
+                shift_into(&mut placed, min_x, max_x);
+                let use_corner = corner.is_some() && placed.first().is_none_or(|p| p.x >= min_x) && placed.last().is_none_or(|p| p.x + p.w <= max_x);
+                if !use_corner && corner.is_some() {
+                    if let Some(c) = corner {
+                        items.push(Item { kind: c.kind, w: c.w });
+                    }
+                    placed = row(&items, ctx.w, GAP);
+                    shift_into(&mut placed, min_x, ctx.w - MARGIN);
+                    (Some(at_left), None)
+                } else {
+                    (Some(at_left), corner)
+                }
+            }
+            _ => {
+                let corner = corner.filter(|c| {
+                    let room = placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x);
+                    if !room {
+                        items.push(Item { kind: c.kind, w: c.w });
+                        placed = row(&items, ctx.w, GAP);
+                    }
+                    room
+                });
+                (None, corner)
+            }
+        };
+        if let Some((i, s)) = grown {
+            // A panel stays over its island, and one from the side opens away from the pill.
+            let at = order.iter().position(|o| *o == i).unwrap_or(mid);
+            let hold = match at.cmp(&mid) {
+                Ordering::Less => 1.0,
+                Ordering::Equal => 0.5,
+                Ordering::Greater => 0.0,
+            };
+            if let Some(a) = pinned_apps {
+                if placed.iter().any(|p| p.kind == i) {
+                    let edge_apps = if align == AppsAlign::Right && corner.is_some() { Placed { kind: a.kind, x: (ctx.w - MARGIN - a.w).floor(), w: a.w } } else { a };
+                    let (lo, hi) = if align == AppsAlign::Left { (a.x + a.w + GAP, corner.map_or(ctx.w - MARGIN, |c| c.x - GAP)) } else { (MARGIN, a.x - GAP) };
+                    let (edge_lo, edge_hi) = if align == AppsAlign::Left { (edge_apps.x + edge_apps.w + GAP, ctx.w - MARGIN) } else { (MARGIN, edge_apps.x - GAP) };
+                    if hi - lo >= s.0 {
+                        placed = grow(&placed, i, s.0, hold, hi + lo, GAP, lo);
+                    } else if edge_hi - edge_lo >= s.0 {
+                        corner = None;
+                        pinned_apps = Some(edge_apps);
+                        placed = grow(&placed, i, s.0, hold, edge_hi + edge_lo, GAP, edge_lo);
+                    } else {
+                        corner = None;
+                        pinned_apps = None;
+                        placed = grow(&placed, i, s.0, hold, ctx.w, GAP, MARGIN);
+                    }
+                }
+            } else {
+                placed = grow(&placed, i, s.0, hold, ctx.w, GAP, MARGIN);
+            }
+        }
+        // Like everything next to a panel, pinned islands leave when there is no room for both.
+        if let Some(a) = pinned_apps {
+            match align {
+                AppsAlign::Left => {
+                    if placed.first().is_none_or(|p| a.x + a.w + GAP <= p.x) {
+                        placed.insert(0, a);
+                    }
+                    placed.extend(corner.filter(|c| placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x)));
+                }
+                _ => {
+                    if placed.last().is_none_or(|p| p.x + p.w + GAP <= a.x) {
+                        placed.push(a);
+                        placed.extend(corner.filter(|c| a.x + a.w + GAP <= c.x));
+                    }
                 }
             }
         } else {
-            placed = grow(&placed, i, s.0, hold, ctx.w, GAP, MARGIN);
+            placed.extend(corner.filter(|c| placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x)));
         }
-    }
-    // Like everything next to a panel, right-pinned islands leave when there is no room for both.
-    if let Some(a) = pinned_apps {
-        if placed.last().is_none_or(|p| p.x + p.w + GAP <= a.x) {
-            placed.push(a);
-            placed.extend(corner.filter(|c| a.x + a.w + GAP <= c.x));
-        }
-    } else {
-        placed.extend(corner.filter(|c| placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x)));
-    }
+        placed
+    };
     let bottom = st.cfg.bar.edge == Edge::Bottom;
     let line = if bottom { ctx.h - MARGIN - bar::PILL_H / 2.0 } else { MARGIN + bar::PILL_H / 2.0 };
     let place = |p: Placed<Island>| {
@@ -123,16 +181,77 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     placed.into_iter().map(place).collect()
 }
 
-fn shift_left(row: &mut [Placed<Island>], limit: f32) {
-    if let (Some(first), Some(last)) = (row.first(), row.last()) {
-        let over = last.x + last.w + GAP - limit;
-        if over > 0.0 {
-            let dx = over.min((first.x - MARGIN).max(0.0));
-            for p in row.iter_mut() {
-                p.x -= dx;
-            }
+/// Normalized position (0.0 left edge to 1.0 right edge) for an island of width `w` at `x`.
+pub fn fraction(x: f32, w: f32, width: f32) -> f32 {
+    let span = width - 2.0 * MARGIN - w;
+    if span <= 0.0 { 0.0 } else { ((x - MARGIN) / span).clamp(0.0, 1.0) }
+}
+fn x_of(f: f32, w: f32, width: f32) -> f32 {
+    let span = (width - 2.0 * MARGIN - w).max(0.0);
+    (MARGIN + f.clamp(0.0, 1.0) * span).floor()
+}
+fn shift_into(row: &mut [Placed<Island>], min_x: f32, max_x: f32) {
+    let (Some(first), Some(last)) = (row.first(), row.last()) else { return };
+    let over = last.x + last.w - max_x;
+    let dx = if over > 0.0 { -over.min((first.x - min_x).max(0.0)) } else { (min_x - first.x).max(0.0).min((max_x - last.x - last.w).max(0.0)) };
+    for p in row.iter_mut() {
+        p.x += dx;
+    }
+}
+/// Resolve horizontal overlaps while keeping islands as close as possible to their placed x positions.
+fn spread(row: &mut [Placed<Island>], width: f32, gap: f32, margin: f32) {
+    row.sort_by(|a, b| a.x.total_cmp(&b.x));
+    for p in row.iter_mut() {
+        p.x = p.x.clamp(margin, (width - margin - p.w).max(margin));
+    }
+    for k in 1..row.len() {
+        let min_x = row[k - 1].x + row[k - 1].w + gap;
+        if row[k].x < min_x {
+            row[k].x = min_x;
         }
     }
+    if let Some(last) = row.last_mut() {
+        let max_x = (width - margin - last.w).max(margin);
+        if last.x > max_x {
+            last.x = max_x;
+        }
+    }
+    for k in (0..row.len().saturating_sub(1)).rev() {
+        let max_x = row[k + 1].x - gap - row[k].w;
+        if row[k].x > max_x {
+            row[k].x = max_x.max(margin);
+        }
+    }
+}
+/// Grow `who` to `w` in free-place mode, pushing only overlapping neighbours away and dropping any that no longer fit.
+fn make_room(row: Vec<Placed<Island>>, who: Island, w: f32, hold: f32, width: f32, gap: f32, margin: f32) -> Vec<Placed<Island>> {
+    let Some(at) = row.iter().position(|p| p.kind == who) else { return row };
+    let old = row[at];
+    let new = Placed { x: (old.x + (old.w - w) * hold).round().clamp(margin, (width - margin - w).max(margin)), w, ..old };
+    let mut out = vec![new];
+    let mut limit = new.x - gap;
+    for mut p in row[..at].iter().copied().rev() {
+        if p.x + p.w > limit {
+            p.x = limit - p.w;
+        }
+        if p.x < margin {
+            break;
+        }
+        limit = p.x - gap;
+        out.insert(0, p);
+    }
+    let mut limit = new.x + new.w + gap;
+    for mut p in row[at + 1..].iter().copied() {
+        if p.x < limit {
+            p.x = limit;
+        }
+        if p.x + p.w > width - margin {
+            break;
+        }
+        limit = p.x + p.w + gap;
+        out.push(p);
+    }
+    out
 }
 
 /// Keep the whole row clear, even when a notification makes the pill taller.
@@ -144,6 +263,10 @@ pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
     let x = (from.cx() - w / 2.0).clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN));
     let y = if st.cfg.bar.edge == Edge::Bottom { ctx.h - inset - h } else { inset };
     rect(x, y, w, h)
+}
+/// Like `popover`, anchored to the left margin.
+pub fn left(st: &State, ctx: Ctx, size: (f32, f32)) -> Rect {
+    popover(st, ctx, rect(0.0, 0.0, 0.0, 0.0), size)
 }
 /// Like `popover`, anchored to the right margin.
 pub fn right(st: &State, ctx: Ctx, size: (f32, f32)) -> Rect {
@@ -265,7 +388,7 @@ mod tests {
     fn the_button_for_the_desktop_goes_to_the_corner() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1536.4, 864.0);
-        st.cfg.bar.apps_right = false;
+        st.cfg.bar.apps_align = AppsAlign::Center;
         let before = islands(&st, &sh, &mut ctx, None);
         st.cfg.bar.order.push(Island::ShowDesktop);
         let mut after = islands(&st, &sh, &mut ctx, None);
@@ -288,7 +411,7 @@ mod tests {
         assert_eq!(v[v.len() - 2].1.right() + GAP, v[v.len() - 1].1.x);
     }
     #[test]
-    fn apps_and_start_stay_on_the_right_when_enabled() {
+    fn apps_and_start_align_left_and_right() {
         let sh = shared();
         for w in [1920.0, 1536.4, 1366.0, 1080.0] {
             let (mut ctx, mut st) = screen(w, 900.0);
@@ -304,26 +427,55 @@ mod tests {
             assert_eq!((apps_i, desk_i), (Island::Apps, Island::ShowDesktop));
             assert!((w - MARGIN - 1.0..=w - MARGIN).contains(&desk_r.right()));
             assert!(apps_r.right() + GAP <= desk_r.x && desk_r.x - (apps_r.right() + GAP) <= 1.0);
-            // No pair overlaps.
             for pair in with_desktop.windows(2) {
                 assert!(pair[0].1.right() + GAP <= pair[1].1.x, "{pair:?} on {w}");
             }
-            // Start and wider search results share the right margin on both edges.
+            // Left alignment anchors Apps to the left margin and keeps ShowDesktop in the right corner.
+            st.cfg.bar.apps_align = AppsAlign::Left;
+            let on_left = islands(&st, &sh, &mut ctx, None);
+            assert_eq!((on_left[0].0, on_left[0].1.x), (Island::Apps, MARGIN), "on {w}");
+            assert_eq!(on_left.last().unwrap().0, Island::ShowDesktop, "on {w}");
+            for pair in on_left.windows(2) {
+                assert!(pair[0].1.right() + GAP <= pair[1].1.x, "{pair:?} on {w}");
+            }
+            // Start and wider search results share the chosen margin on both edges.
             for edge in [Edge::Bottom, Edge::Top] {
                 st.cfg.bar.edge = edge;
                 for size in [(640.0, 615.0), (800.0, 478.0)] {
-                    let r = right(&st, ctx, size);
-                    assert_eq!((r.w, r.h), size);
-                    assert!((r.right() - (w - MARGIN)).abs() < 1e-3, "{r:?} on {w}");
+                    let rr = right(&st, ctx, size);
+                    let ll = left(&st, ctx, size);
+                    assert_eq!((rr.w, rr.h, ll.w, ll.h), (size.0, size.1, size.0, size.1));
+                    assert!((rr.right() - (w - MARGIN)).abs() < 1e-3, "{rr:?} on {w}");
+                    assert_eq!(ll.x, MARGIN, "{ll:?} on {w}");
                 }
             }
         }
     }
     #[test]
+    fn free_placement_keeps_islands_where_dropped_without_overlap() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.positions.insert(Island::Cpu, 0.0);
+        st.cfg.bar.positions.insert(Island::Pill, 0.25);
+        st.cfg.bar.positions.insert(Island::Status, 1.0);
+        let v = islands(&st, &sh, &mut ctx, None);
+        let find = |k| v.iter().find(|x| x.0 == k).unwrap().1;
+        assert_eq!(find(Island::Cpu).x, MARGIN);
+        assert!((1920.0 - MARGIN - 1.0..=1920.0 - MARGIN).contains(&find(Island::Status).right()));
+        assert!(find(Island::Pill).x < 600.0, "{:?}", find(Island::Pill));
+        for pair in v.windows(2) {
+            assert!(pair[0].1.right() + GAP <= pair[1].1.x, "{pair:?}");
+        }
+        // Growing the Pill pushes only overlapping neighbours, leaving Status pinned on the right.
+        let grown = islands(&st, &sh, &mut ctx, Some((Island::Pill, (456.0, 700.0))));
+        let status_after = grown.iter().find(|x| x.0 == Island::Status).unwrap().1;
+        assert_eq!(status_after.x, find(Island::Status).x);
+    }
+    #[test]
     fn a_full_bar_gives_up_widgets_before_apps() {
         let sh = shared();
         let mut st = screen(0.0, 0.0).1;
-        st.cfg.bar.apps_right = false;
+        st.cfg.bar.apps_align = AppsAlign::Center;
         // One that may stand apart from the row has a test of its own.
         st.cfg.bar.order = Island::ALL.iter().copied().filter(|i| *i != Island::ShowDesktop).collect();
         for w in [1920.0, 1366.0, 1080.0, 800.0] {
