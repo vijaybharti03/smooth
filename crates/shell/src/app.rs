@@ -2179,7 +2179,13 @@ impl App {
         if (was.bar.order != now.bar.order || was.bar.disk != now.bar.disk) && now.bar.order.contains(&Island::Disk) {
             self.later(Tick::Stats, 0);
         }
-        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.icon_size != now.bar.icon_size || was.bar.smaller_buttons != now.bar.smaller_buttons {
+        if was.bar.icons != now.bar.icons
+            || was.bar.magnify != now.bar.magnify
+            || was.bar.icon_size != now.bar.icon_size
+            || was.bar.smaller_buttons != now.bar.smaller_buttons
+            || was.bar.stretch_apps != now.bar.stretch_apps
+            || was.bar.apps_align != now.bar.apps_align
+        {
             self.after(Tick::Restyle, 0);
         }
         self.dirty = topic::ALL;

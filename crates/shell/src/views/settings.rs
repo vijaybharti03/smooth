@@ -266,6 +266,7 @@ fn rows(l: &mut List, p: Page) {
                     (tr("Right").into(), cfg.bar.apps_align == AppsAlign::Right, set_align(AppsAlign::Right, 1.0)),
                 ],
             );
+            l.toggle(tr("Stretch apps pill"), tr("Fill remaining taskbar space with the Apps island"), cfg.bar.stretch_apps, |c| c.bar.stretch_apps ^= true);
             l.toggle(tr("Place islands freely"), tr("Drag any island anywhere without snapping to the center"), cfg.bar.free_place, |c| c.bar.free_place ^= true);
             if !cfg.bar.positions.is_empty() {
                 l.button(tr("Island positions"), tr("Return all islands to the default layout"), tr("Reset"), Act::Set(Rc::new(|c| c.bar.positions.clear())));

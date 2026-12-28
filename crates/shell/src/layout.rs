@@ -49,7 +49,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         i.w = bar::size(st, sh, *ctx, Island::Apps).0;
     }
     // When islands have been placed freely, keep each one where it was dropped and resolve only overlaps.
-    let placed = if st.cfg.bar.free_place && !st.cfg.bar.positions.is_empty() {
+    let mut placed = if st.cfg.bar.free_place && !st.cfg.bar.positions.is_empty() {
         let mut placed: Vec<Placed<Island>> = items
             .iter()
             .map(|i| {
@@ -176,6 +176,9 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         }
         placed
     };
+    if st.cfg.bar.stretch_apps && !grown.is_some_and(|(i, _)| i == Island::Apps) {
+        stretch_apps(&mut placed, ctx.w, GAP, MARGIN);
+    }
     let bottom = st.cfg.bar.edge == Edge::Bottom;
     let line = if bottom { ctx.h - MARGIN - bar::PILL_H / 2.0 } else { MARGIN + bar::PILL_H / 2.0 };
     let place = |p: Placed<Island>| {
@@ -262,6 +265,16 @@ fn make_room(row: Vec<Placed<Island>>, who: Island, w: f32, hold: f32, width: f3
         out.push(p);
     }
     out
+}
+/// Expand `Island::Apps` to fill the space between its nearest neighbours (or screen margins).
+fn stretch_apps(placed: &mut [Placed<Island>], width: f32, gap: f32, margin: f32) {
+    let Some(at) = placed.iter().position(|p| p.kind == Island::Apps) else { return };
+    let lo = if at > 0 { placed[at - 1].x + placed[at - 1].w + gap } else { margin };
+    let hi = if at + 1 < placed.len() { placed[at + 1].x - gap } else { width - margin };
+    if hi - lo > placed[at].w {
+        placed[at].x = lo;
+        placed[at].w = (hi - lo).floor();
+    }
 }
 
 /// Keep the whole row clear, even when a notification makes the pill taller.
@@ -399,6 +412,7 @@ mod tests {
         let sh = shared();
         let (mut ctx, mut st) = screen(1536.4, 864.0);
         st.cfg.bar.apps_align = AppsAlign::Center;
+        st.cfg.bar.stretch_apps = false;
         let before = islands(&st, &sh, &mut ctx, None);
         st.cfg.bar.order.push(Island::ShowDesktop);
         let mut after = islands(&st, &sh, &mut ctx, None);
@@ -462,9 +476,29 @@ mod tests {
         }
     }
     #[test]
+    fn stretch_apps_fills_remaining_space() {
+        let sh = shared();
+        for align in [AppsAlign::Right, AppsAlign::Left, AppsAlign::Center] {
+            let (mut ctx, mut st) = screen(1920.0, 1080.0);
+            st.cfg.bar.apps_align = align;
+            let v = islands(&st, &sh, &mut ctx, None);
+            let at = v.iter().position(|x| x.0 == Island::Apps).unwrap();
+            let apps = v[at].1;
+            let lo = if at > 0 { v[at - 1].1.right() + GAP } else { MARGIN };
+            let hi = if at + 1 < v.len() { v[at + 1].1.x - GAP } else { 1920.0 - MARGIN };
+            assert_eq!(apps.x, lo, "{align:?}");
+            assert!((hi - 1.0..=hi).contains(&apps.right()), "{align:?} {apps:?}");
+            if align != AppsAlign::Center {
+                assert!(apps.w > 200.0, "stretches even with no open apps: {align:?} {apps:?}");
+            }
+        }
+    }
+    #[test]
     fn free_placement_keeps_islands_where_dropped_without_overlap() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.stretch_apps = false;
+        st.cfg.bar.apps_align = AppsAlign::Center;
         st.cfg.bar.positions.insert(Island::Cpu, 0.0);
         st.cfg.bar.positions.insert(Island::Pill, 0.25);
         st.cfg.bar.positions.insert(Island::Status, 1.0);
@@ -486,6 +520,7 @@ mod tests {
         let sh = shared();
         let mut st = screen(0.0, 0.0).1;
         st.cfg.bar.apps_align = AppsAlign::Center;
+        st.cfg.bar.stretch_apps = false;
         // One that may stand apart from the row has a test of its own.
         st.cfg.bar.order = Island::ALL.iter().copied().filter(|i| *i != Island::ShowDesktop).collect();
         for w in [1920.0, 1366.0, 1080.0, 800.0] {

@@ -590,6 +590,9 @@ impl App {
         }
     }
     fn can_drag(&self, i: Island) -> bool {
+        if i == Island::Apps && self.st.cfg.bar.stretch_apps {
+            return false;
+        }
         self.st.cfg.bar.free_place || (i != Island::Pill && !(i == Island::Apps && self.st.cfg.bar.apps_align != AppsAlign::Center))
     }
     fn drag_island(&mut self, n: usize, i: Island, x: f32) {

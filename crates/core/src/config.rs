@@ -200,6 +200,8 @@ pub struct Bar {
     pub floating_panels: bool,
     /// Where the Apps island (Start/search and open apps) and the Start/search panel sit.
     pub apps_align: AppsAlign,
+    /// Stretch the Apps island to fill all remaining taskbar space between neighboring islands and screen edges.
+    pub stretch_apps: bool,
     /// Let any island be dragged and stay where it is dropped instead of snapping back to the centre.
     pub free_place: bool,
     /// Saved horizontal positions (0.0 left edge to 1.0 right edge) when islands are placed freely.
@@ -361,6 +363,7 @@ impl Default for Bar {
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
             apps_align: AppsAlign::Right,
+            stretch_apps: true,
             free_place: true,
             positions: BTreeMap::new(),
             smaller_buttons: SmallerButtons::WhenFull,
@@ -522,10 +525,12 @@ mod tests {
         c.bar.pins = Some(vec!["a".into()]);
         assert!(!Config::parse("[bar]\nall_screens = false").bar.floating_panels);
         assert_eq!(Config::parse("[bar]\nall_screens = false").bar.apps_align, AppsAlign::Right);
+        assert!(Config::parse("[bar]\nall_screens = false").bar.stretch_apps);
         assert!(Config::parse("[bar]\nall_screens = false").bar.free_place);
         assert_eq!(Config::parse("[bar]\nall_screens = false").bar.smaller_buttons, SmallerButtons::WhenFull);
         c.bar.floating_panels = true;
         c.bar.apps_align = AppsAlign::Left;
+        c.bar.stretch_apps = false;
         c.bar.free_place = false;
         c.bar.positions.insert(Island::Pill, 0.25);
         c.bar.smaller_buttons = SmallerButtons::Always;

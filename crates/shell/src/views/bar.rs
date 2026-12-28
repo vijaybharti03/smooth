@@ -5,7 +5,7 @@ use smooth_compose::painter::Shared;
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, Count, Detail, DiskShows, Island, SmallerButtons};
+use smooth_core::config::{Ai, AppsAlign, Count, Detail, DiskShows, Island, SmallerButtons};
 use smooth_core::date::{countdown, minutes, Date};
 use smooth_core::feeds::Sky;
 use smooth_core::i18n::{plural, span, tr, weekday_short};
@@ -478,6 +478,15 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let icon = app_icon_size(st, ctx);
     let (btn_w, btn_h) = if small { (28.0, 30.0) } else { (36.0, 32.0) };
     let (app_w, app_h) = if small { (28.0, 30.0) } else { (38.0, 34.0) };
+    let tasks = st.tasks_on(ctx.monitor);
+    let n = tasks.len().min(ctx.apps);
+    let content = 10.0 + (1 + n + usize::from(n < tasks.len())) as f32 * slot;
+    let extra = f.ui.as_ref().map_or(0.0, |ui| (ui.p.area().w - content).max(0.0));
+    f.x += match st.cfg.bar.apps_align {
+        AppsAlign::Left => 0.0,
+        AppsAlign::Center => (extra / 2.0).round(),
+        AppsAlign::Right => extra.floor(),
+    };
     f.gap(5.0);
     f.add(slot, |ui, r| {
         let a = r.center(btn_w, btn_h);
@@ -486,8 +495,6 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
     });
-    let tasks = st.tasks_on(ctx.monitor);
-    let n = tasks.len().min(ctx.apps);
     for t in &tasks[..n] {
         f.add(slot, |ui, r| {
             let name = st.app_name(&t.id);
