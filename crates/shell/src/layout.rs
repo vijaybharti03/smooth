@@ -277,6 +277,12 @@ fn stretch_apps(placed: &mut [Placed<Island>], width: f32, gap: f32, margin: f32
     }
 }
 
+/// Full-width edge-to-edge backing bar behind all pills.
+pub fn backing(st: &State, ctx: Ctx) -> Rect {
+    let h = bar::PILL_H + MARGIN * 2.0;
+    let y = if st.cfg.bar.edge == Edge::Bottom { ctx.h - h } else { 0.0 };
+    rect(0.0, y, ctx.w, h)
+}
 /// Keep the whole row clear, even when a notification makes the pill taller.
 pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
     let gap = if st.cfg.bar.magnify { 16.0 } else { 10.0 };

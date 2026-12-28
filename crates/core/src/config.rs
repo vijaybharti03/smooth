@@ -179,6 +179,8 @@ pub struct Look {
     pub glass: Glass,
     /// 0.3 (clear) – 0.95 (nearly solid).
     pub tint: f32,
+    /// Glass blur radius in DIPs (0 – `Look::BLUR_MAX`).
+    pub blur: f32,
     /// `#rrggbb`; empty follows the wallpaper.
     pub accent: String,
     pub font: String,
@@ -202,6 +204,8 @@ pub struct Bar {
     pub apps_align: AppsAlign,
     /// Stretch the Apps island to fill all remaining taskbar space between neighboring islands and screen edges.
     pub stretch_apps: bool,
+    /// Show an edge-to-edge glass backing bar behind all pills.
+    pub backing: bool,
     /// Let any island be dragged and stay where it is dropped instead of snapping back to the centre.
     pub free_place: bool,
     /// Saved horizontal positions (0.0 left edge to 1.0 right edge) when islands are placed freely.
@@ -338,12 +342,16 @@ impl Default for General {
         }
     }
 }
+impl Look {
+    pub const BLUR_MAX: f32 = 40.0;
+}
 impl Default for Look {
     fn default() -> Self {
         Self {
             theme: Theme::Auto,
             glass: Glass::Live,
             tint: 0.62,
+            blur: 18.0,
             accent: String::new(),
             font: String::new(),
             style: MotionStyle::Springy,
@@ -364,6 +372,7 @@ impl Default for Bar {
             floating_panels: false,
             apps_align: AppsAlign::Right,
             stretch_apps: true,
+            backing: true,
             free_place: true,
             positions: BTreeMap::new(),
             smaller_buttons: SmallerButtons::WhenFull,
@@ -479,6 +488,7 @@ impl Config {
             }
         }
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
+        self.look.blur = if self.look.blur.is_finite() { self.look.blur.clamp(0.0, Look::BLUR_MAX).round() } else { 18.0 };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
         self.bar.positions.retain(|_, v| v.is_finite());
         for v in self.bar.positions.values_mut() {
@@ -526,6 +536,10 @@ mod tests {
         assert!(!Config::parse("[bar]\nall_screens = false").bar.floating_panels);
         assert_eq!(Config::parse("[bar]\nall_screens = false").bar.apps_align, AppsAlign::Right);
         assert!(Config::parse("[bar]\nall_screens = false").bar.stretch_apps);
+        assert!(Config::parse("[bar]\nall_screens = false").bar.backing);
+        assert_eq!(Config::parse("[look]\ntint = 0.5").look.blur, 18.0);
+        c.look.blur = 28.0;
+        c.bar.backing = false;
         assert!(Config::parse("[bar]\nall_screens = false").bar.free_place);
         assert_eq!(Config::parse("[bar]\nall_screens = false").bar.smaller_buttons, SmallerButtons::WhenFull);
         c.bar.floating_panels = true;

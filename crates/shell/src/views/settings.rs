@@ -226,6 +226,12 @@ fn rows(l: &mut List, p: Page) {
                 let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
                 l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
             }
+            if let Some(q) = l.row(tr("Glass blur"), tr("Blur strength for the bar and pills"), 250.0) {
+                let slider = rect(q.right() - 198.0, q.cy() - 14.0, 132.0, 28.0);
+                l.ui.slider(slider, cfg.look.blur / Look::BLUR_MAX, None, tr("Glass blur"), Slide::Blur);
+                let color = l.ui.c.text;
+                l.ui.right(&format!("{} px", cfg.look.blur.round() as u32), rect(q.right() - 58.0, q.y, 58.0, q.h), 12.5, 400, color);
+            }
             accent(l);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
             l.section(tr("Motion"));
@@ -266,6 +272,7 @@ fn rows(l: &mut List, p: Page) {
                     (tr("Right").into(), cfg.bar.apps_align == AppsAlign::Right, set_align(AppsAlign::Right, 1.0)),
                 ],
             );
+            l.toggle(tr("Full-width glass bar"), tr("Edge-to-edge glass bar behind all pills"), cfg.bar.backing, |c| c.bar.backing ^= true);
             l.toggle(tr("Stretch apps pill"), tr("Fill remaining taskbar space with the Apps island"), cfg.bar.stretch_apps, |c| c.bar.stretch_apps ^= true);
             l.toggle(tr("Place islands freely"), tr("Drag any island anywhere without snapping to the center"), cfg.bar.free_place, |c| c.bar.free_place ^= true);
             if !cfg.bar.positions.is_empty() {

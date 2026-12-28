@@ -8,7 +8,7 @@ use crate::views;
 use crate::win;
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
-use smooth_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
+use smooth_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
 use smooth_core::config::{AppsAlign, Edge, Island};
 use smooth_core::{rect, Rect};
 use smooth_motion::Motion;
@@ -149,6 +149,7 @@ pub struct Overlay {
     thumbs_for: Vec<(isize, Rect)>,
     strip: Option<Strip>,
     strip_at: Option<Instant>,
+    bar_bg: Glass,
     pub bar: Vec<(Island, Surface)>,
     /// What takes each of them over the edge and back.
     carriers: Vec<(Island, Carrier)>,
@@ -193,9 +194,13 @@ impl Overlay {
         let root = c.CreateContainerVisual()?;
         target.SetRoot(&root)?;
         let (bars, panels) = (c.CreateContainerVisual()?, c.CreateContainerVisual()?);
+        let style = GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st), st.cfg.look.blur * scale)?;
+        let bar_bg = Glass::new(gfx, (m.w as f32, m.h as f32))?;
+        bar_bg.style_with(&style, &st.pal, true)?;
         let glow = st.pal.accent;
         let touch = Touch::new(gfx, (620.0 * scale, 150.0 * scale), glow.alpha(0.55))?;
         root.Children()?.InsertAtTop(&touch.visual)?;
+        root.Children()?.InsertAtTop(&bar_bg.root)?;
         root.Children()?.InsertAtTop(&bars)?;
         root.Children()?.InsertAtTop(&panels)?;
         let o = Overlay {
@@ -210,7 +215,7 @@ impl Overlay {
             bars,
             panels,
             touch,
-            style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?,
+            style,
             wall: None,
             lens: Lens::new(gfx)?,
             thumbs: Thumbs::new(show),
@@ -218,6 +223,7 @@ impl Overlay {
             thumbs_for: vec![],
             strip: None,
             strip_at: None,
+            bar_bg,
             bar: vec![],
             carriers: vec![],
             pop: None,
@@ -271,10 +277,15 @@ impl Overlay {
             }
             None => Backdrop::Live,
         };
-        self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))?;
+        self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st), st.cfg.look.blur * self.scale)?;
+        self.bar_bg.style_with(&self.style, &st.pal, true)?;
+        let show_bg = st.cfg.bar.backing && self.side == Side::Here;
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
             s.redo(&cx, &self.style)?;
+        }
+        for (_, s) in &self.bar {
+            s.glass.set_frost(show_bg && matches!(s.what, What::Island(_)))?;
         }
         self.target = None;
         Ok(())
@@ -350,6 +361,16 @@ impl Overlay {
         let first = self.bar.is_empty();
         let unseen = std::mem::take(&mut self.unseen);
 
+        let show_bg = st.cfg.bar.backing && self.side == Side::Here;
+        if show_bg {
+            let r = px(layout::backing(st, self.ctx), self.scale);
+            self.bar_bg.move_to(Shape { rect: r, radius: 0.0 }, None)?;
+            if !self.bar_bg.visible() {
+                self.bar_bg.show()?;
+            }
+        } else if self.bar_bg.visible() {
+            self.bar_bg.hide()?;
+        }
         let mut old = std::mem::take(&mut self.bar);
         for (i, r) in &places {
             let what = panel.as_ref().map(|p| &p.what).filter(|_| grown.is_some_and(|(owner, _)| owner == *i)).cloned().unwrap_or(What::Island(*i));
@@ -365,6 +386,7 @@ impl Overlay {
                         _ => motion.panel(),
                     };
                     s.update(&cx, &what, *r, dirty, spring)?;
+                    s.glass.set_frost(show_bg && matches!(what, What::Island(_)))?;
                     if opens || held {
                         s.glass.lift(0.0, motion.feedback())?;
                         // Panels lie above the other islands.
@@ -380,6 +402,7 @@ impl Overlay {
                 }
                 None => {
                     let s = Surface::new(&cx, &self.style, size, &what, *r, edge)?;
+                    s.glass.set_frost(show_bg && matches!(what, What::Island(_)))?;
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
                     if first || !self.side.shows(*i) {
@@ -599,6 +622,10 @@ impl Overlay {
             let y = if st.cfg.bar.edge == Edge::Bottom { self.m.h - strip } else { 0 };
             v.push((0, y, self.m.w, y + strip, 0));
         }
+        if self.side == Side::Here && st.cfg.bar.backing {
+            let r = px(layout::backing(st, self.ctx), k);
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, 0));
+        }
         let resting: Vec<Rect> = self.bar.iter().filter(|b| self.side.shows(b.0) && matches!(b.1.what, What::Island(_))).map(|b| self.to_the_edge(st, b.0, b.1.rect)).collect();
         for r in resting {
             let r = px(r, k);
@@ -764,6 +791,14 @@ impl Overlay {
             self.alone = alone;
         }
         let time = self.carry(st, motion, from, |i| Some(side.shows(i)).filter(|on| *on != was.shows(i)));
+        if side == Side::Here && st.cfg.bar.backing {
+            let _ = self.bar_bg.show();
+        } else {
+            let _ = self.bar_bg.hide();
+        }
+        for (_, s) in &self.bar {
+            let _ = s.glass.set_frost(side == Side::Here && st.cfg.bar.backing && matches!(s.what, What::Island(_)));
+        }
         if side == Side::Gone {
             // Gone from the screen altogether, so the system can hand it to the video or the game.
             self.hide_at = Some(Instant::now() + time + Duration::from_millis(60));

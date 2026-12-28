@@ -2184,6 +2184,7 @@ impl App {
             || was.bar.icon_size != now.bar.icon_size
             || was.bar.smaller_buttons != now.bar.smaller_buttons
             || was.bar.stretch_apps != now.bar.stretch_apps
+            || was.bar.backing != now.bar.backing
             || was.bar.apps_align != now.bar.apps_align
         {
             self.after(Tick::Restyle, 0);
