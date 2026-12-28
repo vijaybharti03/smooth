@@ -113,6 +113,15 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             v.extend(smooth_core::i18n::locales().iter().map(|l| line(l.code, l.name())));
             v
         }
+        Menu::SmallerButtons => {
+            use smooth_core::config::SmallerButtons;
+            let now = st.cfg.bar.smaller_buttons;
+            let line = |choice: SmallerButtons, label: &str| {
+                let act = Act::Set(std::rc::Rc::new(move |c: &mut smooth_core::config::Config| c.bar.smaller_buttons = choice));
+                i(if now == choice { g::CHECK } else { NONE }, label, act)
+            };
+            vec![line(SmallerButtons::WhenFull, tr("When taskbar is full")), line(SmallerButtons::Never, tr("Never")), line(SmallerButtons::Always, tr("Always"))]
+        }
         Menu::Power => vec![
             i(g::LOCK, tr("Lock"), Act::Session(Session::Lock)),
             i(g::MOON, tr("Sleep"), Act::Session(Session::Sleep)),

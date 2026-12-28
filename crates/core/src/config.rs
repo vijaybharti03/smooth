@@ -21,6 +21,10 @@ choice!(
     AppsAlign { Right, Center, Left }
 );
 choice!(
+    /// When app buttons on the bar shrink to fit more icons.
+    SmallerButtons { WhenFull, Never, Always }
+);
+choice!(
     /// Which open apps the bar of a screen shows, when there is one on every screen. `MainAndOwn`: all of them on the
     /// main one, elsewhere those with a window there. `Own`: on each those with a window there; pins stay on the main one.
     AppsOn { Everywhere, MainAndOwn, Own }
@@ -200,6 +204,8 @@ pub struct Bar {
     pub free_place: bool,
     /// Saved horizontal positions (0.0 left edge to 1.0 right edge) when islands are placed freely.
     pub positions: BTreeMap<Island, f32>,
+    /// When app buttons on the bar shrink to fit more icons.
+    pub smaller_buttons: SmallerButtons,
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
@@ -357,6 +363,7 @@ impl Default for Bar {
             apps_align: AppsAlign::Right,
             free_place: true,
             positions: BTreeMap::new(),
+            smaller_buttons: SmallerButtons::WhenFull,
             hide: Hide::Never,
             reserve_space: true,
             icon_size: 26.0,
@@ -516,10 +523,12 @@ mod tests {
         assert!(!Config::parse("[bar]\nall_screens = false").bar.floating_panels);
         assert_eq!(Config::parse("[bar]\nall_screens = false").bar.apps_align, AppsAlign::Right);
         assert!(Config::parse("[bar]\nall_screens = false").bar.free_place);
+        assert_eq!(Config::parse("[bar]\nall_screens = false").bar.smaller_buttons, SmallerButtons::WhenFull);
         c.bar.floating_panels = true;
         c.bar.apps_align = AppsAlign::Left;
         c.bar.free_place = false;
         c.bar.positions.insert(Island::Pill, 0.25);
+        c.bar.smaller_buttons = SmallerButtons::Always;
         assert!(!c.bar.order.contains(&Island::ShowDesktop));
         c.bar.order.push(Island::ShowDesktop);
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);

@@ -3,7 +3,7 @@ use crate::state::State;
 use crate::ui::Ctx;
 use crate::views::bar;
 use smooth_compose::painter::Shared;
-use smooth_core::config::{AppsAlign, Edge, Island};
+use smooth_core::config::{AppsAlign, Edge, Island, SmallerButtons};
 use smooth_core::layout::{fit_apps, grow, row, Item, Placed};
 use smooth_core::{rect, Rect};
 use std::cmp::Ordering;
@@ -25,8 +25,18 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let n = st.tasks_on(ctx.monitor).len();
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
-        let (least, room) = (10.0 + bar::SLOT, ctx.w - MARGIN * 2.0 - others);
-        ctx.apps = fit_apps(n, bar::SLOT, least, room);
+        let room = ctx.w - MARGIN * 2.0 - others;
+        ctx.small = match st.cfg.bar.smaller_buttons {
+            SmallerButtons::Never => false,
+            SmallerButtons::Always => true,
+            SmallerButtons::WhenFull => {
+                let least = 10.0 + bar::SLOT;
+                room < least || fit_apps(n, bar::SLOT, least, room) < n
+            }
+        };
+        let slot = bar::slot_width(st, *ctx);
+        let least = 10.0 + slot;
+        ctx.apps = fit_apps(n, slot, least, room);
         if ctx.apps >= n.min(4) && room >= least {
             break;
         }
@@ -299,7 +309,7 @@ mod tests {
     use smooth_compose::Gfx;
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
-        (Ctx { apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))
+        (Ctx { apps: 0, small: false, monitor: 0, w, h }, State::new(Default::default(), look))
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
@@ -497,5 +507,32 @@ mod tests {
             let r = at(&st, ctx, x, 767.0, (200.0, 300.0));
             assert!(r.x >= MARGIN && r.right() <= ctx.w - MARGIN && r.bottom() <= ctx.h);
         }
+    }
+    #[test]
+    fn smaller_buttons_shrink_when_full_or_always() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1080.0, 900.0);
+        let add_tasks = |st: &mut State, count: usize| {
+            st.tasks = (0..count).map(|i| smooth_core::tasks::Task { id: format!("app{i}"), windows: vec![i as isize], pinned: false }).collect();
+        };
+        add_tasks(&mut st, 3);
+        let _ = islands(&st, &sh, &mut ctx, None);
+        assert!(!bar::use_small_buttons(&st, ctx));
+        assert_eq!(bar::slot_width(&st, ctx), bar::SLOT);
+
+        st.cfg.bar.smaller_buttons = SmallerButtons::Always;
+        let _ = islands(&st, &sh, &mut ctx, None);
+        assert!(bar::use_small_buttons(&st, ctx));
+        assert_eq!(bar::slot_width(&st, ctx), bar::SMALL_SLOT);
+
+        add_tasks(&mut st, 25);
+        st.cfg.bar.smaller_buttons = SmallerButtons::Never;
+        let _ = islands(&st, &sh, &mut ctx, None);
+        assert!(!bar::use_small_buttons(&st, ctx));
+
+        st.cfg.bar.smaller_buttons = SmallerButtons::WhenFull;
+        let _ = islands(&st, &sh, &mut ctx, None);
+        assert!(bar::use_small_buttons(&st, ctx));
+        assert_eq!(bar::slot_width(&st, ctx), bar::SMALL_SLOT);
     }
 }

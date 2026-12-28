@@ -300,6 +300,10 @@ fn rows(l: &mut List, p: Page) {
                 let color = l.ui.c.text;
                 l.ui.right(&format!("{} px", size as u32), rect(q.right() - 58.0, q.y, 58.0, q.h), 12.5, 400, color);
             }
+            let choices = [(SmallerButtons::WhenFull, tr("When taskbar is full")), (SmallerButtons::Never, tr("Never")), (SmallerButtons::Always, tr("Always"))];
+            let label = choices.iter().find(|c| c.0 == cfg.bar.smaller_buttons).map_or(tr("When taskbar is full"), |c| c.1);
+            let widest = choices.iter().map(|c| l.ui.p.measure(c.1, 13.0, 600)).fold(0.0, f32::max);
+            l.select(tr("Show smaller taskbar buttons"), "", label, widest, Menu::SmallerButtons);
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);
             for id in &cfg.bar.hidden_apps {
