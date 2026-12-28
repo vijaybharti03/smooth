@@ -351,11 +351,28 @@ pub mod session {
             let mut t = HANDLE::default();
             OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut t)?;
             let mut p = TOKEN_PRIVILEGES { PrivilegeCount: 1, ..Default::default() };
-            LookupPrivilegeValueW(None, SE_SHUTDOWN_NAME, &mut p.Privileges[0].Luid)?;
-            p.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
-            let r = AdjustTokenPrivileges(t, false, Some(&p), 0, None, None);
+            let r = LookupPrivilegeValueW(None, SE_SHUTDOWN_NAME, &mut p.Privileges[0].Luid).and_then(|()| {
+                p.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+                AdjustTokenPrivileges(t, false, Some(&p), 0, None, None)?;
+                let err = GetLastError();
+                if err == ERROR_SUCCESS {
+                    Ok(())
+                } else {
+                    Err(Error::from_hresult(err.to_hresult()))
+                }
+            });
             let _ = CloseHandle(t);
             r
+        }
+    }
+    fn power(flags: EXIT_WINDOWS_FLAGS, args: &'static str) {
+        let ok = allow().is_ok() && unsafe { ExitWindowsEx(flags, SHTDN_REASON_FLAG_PLANNED).is_ok() };
+        if !ok {
+            // Non-elevated tokens can lack SeShutdownPrivilege (for example in RDP or filtered UAC sessions);
+            // elevate only shutdown.exe instead of running the whole shell as administrator.
+            super::thread("power", move || {
+                super::run("shutdown.exe", args, true);
+            });
         }
     }
     pub fn sleep() {
@@ -363,16 +380,10 @@ pub mod session {
         std::thread::spawn(|| unsafe { SetSuspendState(false, false, false) });
     }
     pub fn restart() {
-        let _ = allow();
-        unsafe {
-            let _ = ExitWindowsEx(EWX_REBOOT | EWX_RESTARTAPPS, SHTDN_REASON_FLAG_PLANNED);
-        }
+        power(EWX_REBOOT | EWX_RESTARTAPPS, "/g /t 0");
     }
     pub fn shut_down() {
-        let _ = allow();
-        unsafe {
-            let _ = ExitWindowsEx(EWX_POWEROFF | EWX_HYBRID_SHUTDOWN, SHTDN_REASON_FLAG_PLANNED);
-        }
+        power(EWX_POWEROFF | EWX_HYBRID_SHUTDOWN, "/s /hybrid /t 0");
     }
 }
 

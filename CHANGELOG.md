@@ -3,6 +3,23 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.1
+
+### New
+
+- Choose Left, Center or Right for the Apps island and the Start/search panel under Settings → Bar → Position.
+- Stretch the Apps island across the remaining taskbar space between neighboring islands and screen edges (Settings → Bar → Position →
+  Stretch apps pill).
+- Drag any island (including the pill, clock and apps) anywhere along the bar without snapping back to the center, with a Reset button
+  under Settings → Bar → Position.
+- Choose when app buttons shrink with Settings → Bar → Apps → Show smaller taskbar buttons (When taskbar is full, Never, or Always).
+
+### Fixed
+
+- Opening the Run dialog from Start search now opens Explorer's Run window directly.
+- Search now also matches executable names (for example `cmd`, `cmd.exe`, and `mspaint`).
+- Restart and Shut down now check `SeShutdownPrivilege` and fall back to elevating `shutdown.exe` when the current session lacks it.
+
 ## 0.6.0
 
 ### New
