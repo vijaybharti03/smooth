@@ -177,7 +177,7 @@ pub struct General {
 pub struct Look {
     pub theme: Theme,
     pub glass: Glass,
-    /// 0.3 (clear) – 0.95 (nearly solid).
+    /// 0.0 (fully clear) – 0.95 (nearly solid).
     pub tint: f32,
     /// Glass blur radius in DIPs (0 – `Look::BLUR_MAX`).
     pub blur: f32,
@@ -377,7 +377,7 @@ impl Default for Bar {
             positions: BTreeMap::new(),
             smaller_buttons: SmallerButtons::WhenFull,
             hide: Hide::Never,
-            reserve_space: true,
+            reserve_space: false,
             icon_size: 26.0,
             magnify: true,
             middle_click_closes: false,
@@ -487,7 +487,7 @@ impl Config {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);
             }
         }
-        self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
+        self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.0, 0.95) } else { 0.62 };
         self.look.blur = if self.look.blur.is_finite() { self.look.blur.clamp(0.0, Look::BLUR_MAX).round() } else { 18.0 };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
         self.bar.positions.retain(|_, v| v.is_finite());

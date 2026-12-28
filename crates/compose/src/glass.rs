@@ -224,22 +224,21 @@ impl Glass {
         match &s.backdrop {
             Backdrop::Live => {
                 if let Ok(behind) = c.CreateHostBackdropBrush() {
-                    // Blur first, then boost saturation so live glass stays rich instead of washed out.
-                    let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-                    let made = if s.blur > 0.05 {
+                    if s.blur > 0.05 {
+                        // Blur first, then boost saturation so live glass stays rich instead of washed out.
+                        let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
                         let blurred = Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.blur);
                         let fx = Effect::saturation(blurred.cast::<IGraphicsEffectSource>()?, sat);
-                        c.CreateEffectFactory(&fx).and_then(|f| f.CreateBrush())
-                    } else {
-                        let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, sat);
-                        c.CreateEffectFactory(&fx).and_then(|f| f.CreateBrush())
-                    };
-                    match made {
-                        Ok(brush) => {
-                            brush.SetSourceParameter(h!("behind"), &behind)?;
-                            self.backdrop.SetBrush(&brush)?;
+                        match c.CreateEffectFactory(&fx).and_then(|f| f.CreateBrush()) {
+                            Ok(brush) => {
+                                brush.SetSourceParameter(h!("behind"), &behind)?;
+                                self.backdrop.SetBrush(&brush)?;
+                            }
+                            Err(_) => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
                         }
-                        Err(_) => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
+                    } else {
+                        // Crystal-clear mode: show the real app/desktop behind with exact colours.
+                        self.backdrop.SetBrush(&behind)?;
                     }
                 } else {
                     self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?;
