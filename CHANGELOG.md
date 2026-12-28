@@ -3,6 +3,19 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.2
+
+### New
+
+- Full-width edge-to-edge glass backing bar behind all pills (Settings → Bar → Position → Full-width glass bar).
+- Live GPU compositor Glass blur slider (`0–40 px`) under Settings → Appearance → Glass driving both the bar and pills over it.
+- Expanded Tint slider range (`0%–95%`) with percentage readout in both Dark and Light themes, plus crystal-clear true-color passthrough at `0 px` blur.
+- Blend bar with app toggle (on by default) under Settings → Appearance → Glass: mirrors the screen edge right beside the bar so both the bar and pills blend with maximised apps while keeping app controls uncovered and clickable.
+
+### Changed
+
+- Restored Keep space for the bar (`reserve_space`) default to on so maximised windows end cleanly above the bar.
+
 ## 0.6.1
 
 ### New
