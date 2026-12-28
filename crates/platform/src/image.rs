@@ -167,6 +167,59 @@ pub fn from_hbitmap(b: HBITMAP) -> Option<Pixels> {
         (n != 0).then_some(Pixels { w: w as u32, h: h as u32, bgra })
     }
 }
+
+/// Capture a strip of the screen, downsampled to `out_w`×`out_h` with opaque alpha.
+/// Setting `flip_y` reverses vertical order so the edge touching the bar stays aligned at the seam.
+pub fn screen_strip(x: i32, y: i32, w: i32, h: i32, out_w: u32, out_h: u32, flip_y: bool) -> Option<Pixels> {
+    if w <= 0 || h <= 0 || out_w == 0 || out_h == 0 {
+        return None;
+    }
+    unsafe {
+        let screen = GetDC(None);
+        if screen.is_invalid() {
+            return None;
+        }
+        let mem = CreateCompatibleDC(Some(screen));
+        if mem.is_invalid() {
+            ReleaseDC(None, screen);
+            return None;
+        }
+        let bmp = CreateCompatibleBitmap(screen, w, h);
+        if bmp.is_invalid() {
+            let _ = DeleteDC(mem);
+            ReleaseDC(None, screen);
+            return None;
+        }
+        let old = SelectObject(mem, bmp.into());
+        let ok = BitBlt(mem, 0, 0, w, h, Some(screen), x, y, SRCCOPY).is_ok();
+        let mut bi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: if flip_y { h } else { -h },
+                biPlanes: 1,
+                biBitCount: 32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bgra = vec![0u8; w as usize * h as usize * 4];
+        let got = ok && GetDIBits(mem, bmp, 0, h as u32, Some(bgra.as_mut_ptr() as _), &mut bi, DIB_RGB_COLORS) != 0;
+        let _ = SelectObject(mem, old);
+        let _ = DeleteObject(bmp.into());
+        let _ = DeleteDC(mem);
+        ReleaseDC(None, screen);
+        if !got {
+            return None;
+        }
+        // GDI screen copies do not guarantee opaque alpha bytes.
+        for q in bgra.as_chunks_mut::<4>().0 {
+            q[3] = 255;
+        }
+        let raw = Pixels { w: w as u32, h: h as u32, bgra };
+        Some(if raw.w == out_w && raw.h == out_h { raw } else { raw.shrink(out_w, out_h) })
+    }
+}
 fn premultiply(p: &mut Pixels) {
     for q in p.bgra.as_chunks_mut::<4>().0 {
         let a = q[3] as u32;

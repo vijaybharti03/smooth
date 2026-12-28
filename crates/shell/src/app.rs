@@ -1,7 +1,7 @@
 //! The program: one thread that waits, hears what happened, changes the state and repaints
 //! what the change touched. Between events it sleeps.
 use crate::icons::FACE;
-use crate::jobs::{self, Link, Loader, Msg, StatsAsk};
+use crate::jobs::{self, BlendAsk, Link, Loader, Msg, StatsAsk};
 use crate::overlay::{in_the_middle, Overlay, Panel, Scene, Shown, Side, Slot};
 use crate::state::*;
 use crate::surface::{Place, Poke, LEAP};
@@ -77,6 +77,7 @@ pub enum Tick {
     Clean,
     Save,
     Restyle,
+    Blend,
     Display,
     Trim,
     /// The second click of a double click on a tray icon did not come.
@@ -129,6 +130,7 @@ pub struct Services {
     pub light: Sender<power::Cmd>,
     pub power: Sender<power::Pick>,
     pub stats: Sender<StatsAsk>,
+    pub blend: Sender<BlendAsk>,
     pub clips: Sender<()>,
     pub loader: Loader,
 }
@@ -271,6 +273,7 @@ impl App {
             light: power::brightness(link.post(Msg::Screens)),
             power: power::schemes(link.post(Msg::Schemes)),
             stats: jobs::stats(&link),
+            blend: jobs::blender(&link),
             clips: jobs::clips(&link),
             loader: Loader::new(&link),
         };
@@ -354,6 +357,7 @@ impl App {
         for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Agents, Tick::Look] {
             a.at(t, now);
         }
+        a.at(Tick::Blend, now + Duration::from_millis(50));
         a.arrived();
         if !a.st.cfg.general.welcomed && !run.hands_off {
             a.open(What::Welcome(0), None, None);
@@ -698,6 +702,16 @@ impl App {
             Tick::Clean => crate::update::clean(),
             Tick::Save => self.save(),
             Tick::Restyle => self.restyle(),
+            Tick::Blend => {
+                if self.st.cfg.bar.blend_app && !self.solid() {
+                    let force = self.screens.iter().any(|s| s.needs_blend(&self.st) && !s.blend_ready());
+                    let screens: Vec<_> = self.screens.iter().filter(|s| s.needs_blend(&self.st)).map(|s| s.blend_rect(&self.st)).collect();
+                    if !screens.is_empty() {
+                        let _ = self.to.blend.send(BlendAsk { screens, force });
+                    }
+                    self.after(Tick::Blend, 120);
+                }
+            }
             Tick::Display => self.rebuild(),
             Tick::Trim => {
                 if self.shown.panel.is_none() {
@@ -1159,6 +1173,13 @@ impl App {
                 }
                 self.dirty |= topic::WALL;
             }
+            Msg::Blend(frames) => {
+                for (id, p) in frames {
+                    if let Some(s) = self.screens.iter_mut().find(|s| s.m.id == id) {
+                        let _ = s.set_blend(&self.st, p);
+                    }
+                }
+            }
             Msg::Wallpapers(v) => {
                 st.wallpapers = v;
                 self.dirty |= topic::WALL;
@@ -1212,6 +1233,9 @@ impl App {
         for s in &mut self.screens {
             let wall = self.walls.get(&s.m.id).filter(|_| use_wall);
             let _ = s.restyle(&self.st, self.motion, solid, wall);
+        }
+        if self.st.cfg.bar.blend_app && !solid && !self.waiting(Tick::Blend) {
+            self.after(Tick::Blend, 50);
         }
         self.dirty = topic::ALL;
     }
@@ -1295,6 +1319,7 @@ impl App {
             }
         }
         self.wallpaper();
+        self.after(Tick::Blend, 50);
         self.look_around();
     }
 
@@ -2185,9 +2210,13 @@ impl App {
             || was.bar.smaller_buttons != now.bar.smaller_buttons
             || was.bar.stretch_apps != now.bar.stretch_apps
             || was.bar.backing != now.bar.backing
+            || was.bar.blend_app != now.bar.blend_app
             || was.bar.apps_align != now.bar.apps_align
         {
             self.after(Tick::Restyle, 0);
+        }
+        if was.bar.blend_app != now.bar.blend_app || was.look.glass != now.look.glass || was.look.blur != now.look.blur {
+            self.after(Tick::Blend, 0);
         }
         self.dirty = topic::ALL;
     }

@@ -206,6 +206,8 @@ pub struct Bar {
     pub stretch_apps: bool,
     /// Show an edge-to-edge glass backing bar behind all pills.
     pub backing: bool,
+    /// Mirror the screen edge beside the bar so it blends with maximised apps without covering controls.
+    pub blend_app: bool,
     /// Let any island be dragged and stay where it is dropped instead of snapping back to the centre.
     pub free_place: bool,
     /// Saved horizontal positions (0.0 left edge to 1.0 right edge) when islands are placed freely.
@@ -373,11 +375,12 @@ impl Default for Bar {
             apps_align: AppsAlign::Right,
             stretch_apps: true,
             backing: true,
+            blend_app: true,
             free_place: true,
             positions: BTreeMap::new(),
             smaller_buttons: SmallerButtons::WhenFull,
             hide: Hide::Never,
-            reserve_space: false,
+            reserve_space: true,
             icon_size: 26.0,
             magnify: true,
             middle_click_closes: false,
@@ -537,9 +540,12 @@ mod tests {
         assert_eq!(Config::parse("[bar]\nall_screens = false").bar.apps_align, AppsAlign::Right);
         assert!(Config::parse("[bar]\nall_screens = false").bar.stretch_apps);
         assert!(Config::parse("[bar]\nall_screens = false").bar.backing);
+        assert!(Config::parse("[bar]\nall_screens = false").bar.blend_app);
+        assert!(Config::parse("[bar]\nall_screens = false").bar.reserve_space);
         assert_eq!(Config::parse("[look]\ntint = 0.5").look.blur, 18.0);
         c.look.blur = 28.0;
         c.bar.backing = false;
+        c.bar.blend_app = false;
         assert!(Config::parse("[bar]\nall_screens = false").bar.free_place);
         assert_eq!(Config::parse("[bar]\nall_screens = false").bar.smaller_buttons, SmallerButtons::WhenFull);
         c.bar.floating_panels = true;

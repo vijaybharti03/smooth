@@ -9,9 +9,10 @@ use crate::win;
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
-use smooth_core::config::{AppsAlign, Edge, Island};
+use smooth_core::config::{AppsAlign, Edge, Glass as GlassKind, Island};
 use smooth_core::{rect, Rect};
 use smooth_motion::Motion;
+use smooth_platform::image::Pixels;
 use smooth_platform::taskbar::Strip;
 use smooth_platform::util::Monitor;
 use smooth_platform::wins::Landing;
@@ -143,6 +144,9 @@ pub struct Overlay {
     touch: Touch,
     style: GlassStyle,
     wall: Option<Layer>,
+    blend_layer: Option<Layer>,
+    blend_style: Option<GlassStyle>,
+    blend_has: bool,
     lens: Lens,
     thumbs: Thumbs,
     thumbs_at: Option<Instant>,
@@ -217,6 +221,9 @@ impl Overlay {
             touch,
             style,
             wall: None,
+            blend_layer: None,
+            blend_style: None,
+            blend_has: false,
             lens: Lens::new(gfx)?,
             thumbs: Thumbs::new(show),
             thumbs_at: None,
@@ -278,16 +285,97 @@ impl Overlay {
             None => Backdrop::Live,
         };
         self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st), st.cfg.look.blur * self.scale)?;
-        self.bar_bg.style_with(&self.style, &st.pal, true)?;
+        if !st.cfg.bar.blend_app || solid || self.blend_layer.as_ref().is_some_and(Layer::stale) {
+            self.blend_layer = None;
+            self.blend_style = None;
+            self.blend_has = false;
+        } else if self.blend_has {
+            self.blend_style = self.make_blend_style(st)?;
+        }
+        let bar_style = if self.side == Side::Here { self.blend_style.as_ref().unwrap_or(&self.style) } else { &self.style };
+        self.bar_bg.style_with(bar_style, &st.pal, true)?;
         let show_bg = st.cfg.bar.backing && self.side == Side::Here;
+        let use_frost = show_bg && self.blend_style.is_none();
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
-        for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
+        for s in self.bar.iter_mut().map(|b| &mut b.1) {
+            let pick = if matches!(s.what, What::Island(_)) { bar_style } else { &self.style };
+            s.redo(&cx, pick)?;
+        }
+        for s in [&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten() {
             s.redo(&cx, &self.style)?;
         }
         for (_, s) in &self.bar {
-            s.glass.set_frost(show_bg && matches!(s.what, What::Island(_)))?;
+            s.glass.set_frost(use_frost && matches!(s.what, What::Island(_)))?;
         }
         self.target = None;
+        Ok(())
+    }
+
+    pub fn blend_ready(&self) -> bool {
+        self.blend_has
+    }
+    pub fn needs_blend(&self, st: &State) -> bool {
+        st.cfg.bar.blend_app
+            && st.cfg.look.glass != GlassKind::Solid
+            && st.look.transparency
+            && self.side == Side::Here
+            && !self.kept_off
+            && self.pop.is_none()
+            && self.menu.is_none()
+            && self.sheet.is_none()
+            && self.tip.is_none()
+            && self.bar.iter().all(|(_, s)| matches!(s.what, What::Island(_)))
+    }
+    /// Screen rectangle just beside the bar to mirror into the bar's backdrop.
+    pub fn blend_rect(&self, st: &State) -> (isize, i32, i32, i32, i32, u32, u32, bool) {
+        let r = px(layout::backing(st, self.ctx), self.scale);
+        let bar_h = r.h.round().max(1.0) as i32;
+        let pad = (2.0 * self.scale).round() as i32;
+        let y = match st.cfg.bar.edge {
+            Edge::Bottom => (self.m.y + self.m.h - bar_h - pad - bar_h).max(self.m.y),
+            Edge::Top => (self.m.y + bar_h + pad).min((self.m.y + self.m.h - bar_h).max(self.m.y)),
+        };
+        let h = bar_h.min(self.m.h).max(1);
+        let div = if st.cfg.look.blur <= 0.05 { 1 } else { 2 };
+        let out_w = (self.m.w / div).max(1) as u32;
+        let out_h = (h / div).max(1) as u32;
+        (self.m.id, self.m.x, y, self.m.w, h, out_w, out_h, true)
+    }
+    fn make_blend_style(&self, st: &State) -> Result<Option<GlassStyle>> {
+        let Some(l) = &self.blend_layer else { return Ok(None) };
+        let brush = l.brush().cast()?;
+        let r = px(layout::backing(st, self.ctx), self.scale);
+        let backdrop = Backdrop::Strip { brush, y: r.y, h: r.h };
+        Ok(Some(GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st), st.cfg.look.blur * self.scale)?))
+    }
+    /// Upload a fresh mirrored edge strip; only builds the effect brush on the first frame.
+    pub fn set_blend(&mut self, st: &State, p: Pixels) -> Result<()> {
+        if !st.cfg.bar.blend_app || !st.look.transparency || st.cfg.look.glass == GlassKind::Solid {
+            return Ok(());
+        }
+        let b = Bitmap::new(p.w, p.h, p.bgra);
+        let fresh = self.blend_layer.is_none() || !self.blend_has;
+        if self.blend_layer.is_none() {
+            self.blend_layer = Some(self.gfx.layer()?);
+        }
+        let layer = self.blend_layer.as_ref().unwrap();
+        layer.paint(b.w as f32, b.h as f32, 1.0, |pt| pt.image(&b, pt.area(), 0.0, 1.0))?;
+        if fresh {
+            layer.stretch()?;
+            self.blend_has = true;
+            self.blend_style = self.make_blend_style(st)?;
+            if self.side == Side::Here {
+                if let Some(bs) = &self.blend_style {
+                    self.bar_bg.style_with(bs, &st.pal, true)?;
+                    for (_, s) in &self.bar {
+                        if matches!(s.what, What::Island(_)) {
+                            s.glass.style(bs, &st.pal)?;
+                            s.glass.set_frost(false)?;
+                        }
+                    }
+                }
+            }
+        }
         Ok(())
     }
 
@@ -377,8 +465,10 @@ impl Overlay {
             match old.iter().position(|b| b.0 == *i) {
                 Some(k) => {
                     let (_, mut s) = old.remove(k);
+                    let was_island = matches!(s.what, What::Island(_));
+                    let is_island = matches!(what, What::Island(_));
                     let held = shown.held.is_some_and(|h| h.0 == *i);
-                    let opens = matches!(s.what, What::Island(_)) && !matches!(what, What::Island(_));
+                    let opens = was_island && !is_island;
                     // Growing swings a little, going back does not.
                     let spring = match panel {
                         _ if held || unseen => None,
@@ -386,7 +476,10 @@ impl Overlay {
                         _ => motion.panel(),
                     };
                     s.update(&cx, &what, *r, dirty, spring)?;
-                    s.glass.set_frost(show_bg && matches!(what, What::Island(_)))?;
+                    if was_island != is_island && self.side == Side::Here && self.blend_style.is_some() {
+                        s.glass.style(if is_island { self.blend_style.as_ref().unwrap() } else { &self.style }, &st.pal)?;
+                    }
+                    s.glass.set_frost(show_bg && is_island && self.blend_style.is_none())?;
                     if opens || held {
                         s.glass.lift(0.0, motion.feedback())?;
                         // Panels lie above the other islands.
@@ -401,8 +494,10 @@ impl Overlay {
                     self.bar.push((*i, s));
                 }
                 None => {
-                    let s = Surface::new(&cx, &self.style, size, &what, *r, edge)?;
-                    s.glass.set_frost(show_bg && matches!(what, What::Island(_)))?;
+                    let is_island = matches!(what, What::Island(_));
+                    let active_style = if is_island && self.side == Side::Here { self.blend_style.as_ref().unwrap_or(&self.style) } else { &self.style };
+                    let s = Surface::new(&cx, active_style, size, &what, *r, edge)?;
+                    s.glass.set_frost(show_bg && is_island && self.blend_style.is_none())?;
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
                     if first || !self.side.shows(*i) {
@@ -796,8 +891,18 @@ impl Overlay {
         } else {
             let _ = self.bar_bg.hide();
         }
+        let use_frost = side == Side::Here && st.cfg.bar.backing && self.blend_style.is_none();
+        if self.blend_style.is_some() && (was == Side::Here || side == Side::Here) {
+            let pick = if side == Side::Here { self.blend_style.as_ref().unwrap_or(&self.style) } else { &self.style };
+            let _ = self.bar_bg.style_with(pick, &st.pal, true);
+            for (_, s) in &self.bar {
+                if matches!(s.what, What::Island(_)) {
+                    let _ = s.glass.style(pick, &st.pal);
+                }
+            }
+        }
         for (_, s) in &self.bar {
-            let _ = s.glass.set_frost(side == Side::Here && st.cfg.bar.backing && matches!(s.what, What::Island(_)));
+            let _ = s.glass.set_frost(use_frost && matches!(s.what, What::Island(_)));
         }
         if side == Side::Gone {
             // Gone from the screen altogether, so the system can hand it to the video or the game.

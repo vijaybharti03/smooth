@@ -65,6 +65,8 @@ pub enum Msg {
     Agents(Option<Vec<Agent>>),
     /// A small picture of the desktop, its colour, and blurred ones for glass, by screen.
     Wallpaper(Pixels, Option<Color>, Vec<(isize, Pixels)>),
+    /// Mirrored screen-edge strips for blending the bar with apps above/below it.
+    Blend(Vec<(isize, Pixels)>),
     Wallpapers(Vec<String>),
     ChosenIcon(String, String),
     /// Colour under the pointer while picking; `true` when it was clicked.
@@ -525,6 +527,45 @@ pub fn wallpaper(link: &Link, main: (i32, i32), screens: Vec<(isize, i32, i32, i
             .collect();
         link.send(Msg::Wallpaper(small, accent, blurred));
     });
+}
+
+/// Request to capture mirrored screen-edge strips for blending the bar with maximised apps.
+pub struct BlendAsk {
+    /// `(monitor_id, x, y, w, h, out_w, out_h, flip_y)`.
+    pub screens: Vec<(isize, i32, i32, i32, i32, u32, u32, bool)>,
+    pub force: bool,
+}
+
+/// Captures edge strips on one background thread, sending only changed frames.
+pub fn blender(link: &Link) -> Sender<BlendAsk> {
+    let (tx, rx) = channel::<BlendAsk>();
+    let link = link.clone();
+    thread("blend", move || {
+        let mut last: std::collections::HashMap<isize, Vec<u8>> = std::collections::HashMap::new();
+        while let Ok(mut ask) = rx.recv() {
+            let mut force = ask.force;
+            while let Ok(next) = rx.try_recv() {
+                force |= next.force;
+                ask = next;
+            }
+            if force {
+                last.clear();
+            }
+            let mut changed = vec![];
+            for (id, x, y, w, h, out_w, out_h, flip_y) in ask.screens {
+                let Some(p) = os::image::screen_strip(x, y, w, h, out_w, out_h, flip_y) else { continue };
+                if !force && last.get(&id).is_some_and(|prev| prev == &p.bgra) {
+                    continue;
+                }
+                last.insert(id, p.bgra.clone());
+                changed.push((id, p));
+            }
+            if !changed.is_empty() {
+                link.send(Msg::Blend(changed));
+            }
+        }
+    });
+    tx
 }
 
 /// Let the user choose a picture for an app.

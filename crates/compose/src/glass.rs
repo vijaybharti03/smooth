@@ -34,6 +34,8 @@ pub enum Backdrop {
     Live,
     /// The wallpaper, blurred once. Placed at the origin of the overlay.
     Wallpaper(CompositionBrush),
+    /// A screen-aligned edge strip mirrored beside the bar, placed at `y` with height `h`.
+    Strip { brush: CompositionBrush, y: f32, h: f32 },
     Solid,
 }
 
@@ -255,6 +257,18 @@ impl Glass {
                     self.backdrop.SetBrush(b)?;
                 }
             }
+            Backdrop::Strip { brush: b, .. } => {
+                if s.blur > 0.05 {
+                    let src = CompositionEffectSourceParameter::Create(h!("strip"))?;
+                    let blurred = Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.blur);
+                    let fx = Effect::saturation(blurred.cast::<IGraphicsEffectSource>()?, sat);
+                    let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
+                    brush.SetSourceParameter(h!("strip"), b)?;
+                    self.backdrop.SetBrush(&brush)?;
+                } else {
+                    self.backdrop.SetBrush(b)?;
+                }
+            }
             Backdrop::Solid => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
         }
         if let Some(f) = &*self.frost.borrow() {
@@ -272,16 +286,25 @@ impl Glass {
             }
             f.SetIsVisible(live && self.frost_on.get())?;
         }
-        // The wallpaper is drawn as if the sprite were the whole screen.
+        // The wallpaper is drawn as if the sprite were the whole screen; a strip spans just the bar band.
         let expr = |e: &HSTRING| self.expr(e);
-        if let Backdrop::Wallpaper(_) = s.backdrop {
-            self.backdrop.StopAnimation(h!("Offset"))?;
-            self.backdrop.StopAnimation(h!("Size"))?;
-            self.backdrop.SetOffset(Vector3::default())?;
-            self.backdrop.SetSize(self.rim.Size()?)?;
-        } else {
-            self.backdrop.StartAnimation(h!("Offset"), &expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
-            self.backdrop.StartAnimation(h!("Size"), &expr(h!("Vector2(g.w, g.h)"))?)?;
+        match &s.backdrop {
+            Backdrop::Wallpaper(_) => {
+                self.backdrop.StopAnimation(h!("Offset"))?;
+                self.backdrop.StopAnimation(h!("Size"))?;
+                self.backdrop.SetOffset(Vector3::default())?;
+                self.backdrop.SetSize(self.rim.Size()?)?;
+            }
+            Backdrop::Strip { y, h, .. } => {
+                self.backdrop.StopAnimation(h!("Offset"))?;
+                self.backdrop.StopAnimation(h!("Size"))?;
+                self.backdrop.SetOffset(Vector3 { X: 0.0, Y: *y, Z: 0.0 })?;
+                self.backdrop.SetSize(Vector2 { X: self.rim.Size()?.X, Y: *h })?;
+            }
+            Backdrop::Live | Backdrop::Solid => {
+                self.backdrop.StartAnimation(h!("Offset"), &expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
+                self.backdrop.StartAnimation(h!("Size"), &expr(h!("Vector2(g.w, g.h)"))?)?;
+            }
         }
         let (t0, t1) = if backing { (p.tint.0.alpha(p.tint.0.a * 0.55), p.tint.1.alpha(p.tint.1.a * 0.65)) } else { p.tint };
         let tint = c.CreateLinearGradientBrush()?;
