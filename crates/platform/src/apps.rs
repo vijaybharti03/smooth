@@ -350,6 +350,9 @@ fn steam_icon(app: &str, px: i32) -> Option<Pixels> {
 }
 
 pub fn launch(id: &str, admin: bool) -> bool {
+    if id.eq_ignore_ascii_case("Microsoft.Windows.Shell.RunDialog") {
+        return crate::taskbar::run_dialog();
+    }
     if id.starts_with("steam:") {
         return crate::util::open(id);
     }

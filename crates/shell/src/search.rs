@@ -112,8 +112,11 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     if let Some((name, url)) = search::shortcut(q) {
         v.push(hit(&format!("{}: {}", name, words[1..].join(" ")), "", IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(url), 950));
     }
+    let q_exe = strip_exe(q).unwrap_or(q);
     for a in &st.apps {
-        if let Some(s) = search::score(q, &a.name) {
+        let by_name = search::score(q, &a.name);
+        let by_exe = exe_stem(a).and_then(|stem| search::score(q_exe, stem)).map(|s| s - 5);
+        if let Some(s) = by_name.max(by_exe) {
             // Something already open or pinned is more likely to be meant.
             let known = st.tasks.iter().any(|t| t.id == a.id) as i32 * 25;
             v.push(app_hit(st, &a.id, s + known));
@@ -163,6 +166,15 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     sort(&mut v);
     v
 }
+fn strip_exe(s: &str) -> Option<&str> {
+    let n = s.len().checked_sub(4)?;
+    s.get(n..).filter(|ext| ext.eq_ignore_ascii_case(".exe")).and_then(|_| s.get(..n))
+}
+/// The filename stem (without `.exe`) behind an app shortcut, if it points to an executable.
+fn exe_stem(a: &smooth_platform::apps::App) -> Option<&str> {
+    let p = if a.target.is_empty() { a.id.as_str() } else { a.target.as_str() };
+    strip_exe(p.rsplit(['\\', '/']).next()?)
+}
 pub fn sort(v: &mut [Hit]) {
     v.sort_by(|a, b| b.score.cmp(&a.score).then(a.title.len().cmp(&b.title.len())));
 }
@@ -199,6 +211,21 @@ mod tests {
         assert_eq!(first("shut"), "Shut down");
         assert_eq!(first("how tall is the eiffel tower"), "how tall is the eiffel tower");
         assert!(results(&st, "  ").is_empty());
+    }
+    #[test]
+    fn executable_names_find_their_apps() {
+        let mut st = state();
+        st.apps.push(smooth_platform::apps::App {
+            id: r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\cmd.exe".into(),
+            name: "Command Prompt".into(),
+            target: r"C:\Windows\System32\cmd.exe".into(),
+            ..Default::default()
+        });
+        st.apps.push(smooth_platform::apps::App { id: r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\mspaint.exe".into(), name: "Paint".into(), ..Default::default() });
+        assert_eq!(results(&st, "cmd")[0].title, "Command Prompt");
+        assert_eq!(results(&st, "cmd.exe")[0].title, "Command Prompt");
+        assert_eq!(results(&st, "mspaint")[0].title, "Paint");
+        assert_eq!(exe_stem(&smooth_platform::apps::App { id: "x".into(), target: r"C:\a\hé.exe".into(), ..Default::default() }), Some("hé"));
     }
     #[test]
     fn pinning_from_the_results_can_be_taken_back() {
