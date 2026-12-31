@@ -444,6 +444,7 @@ Blend bar with app = Padukan bilah dengan aplikasi
 Mirror the screen edge beside the bar without covering controls = Memantulkan tepi layar di samping bilah tanpa menutupi kontrol
 Auto-contrast pill text = Kontras otomatis teks pil
 Flip text and icons to match what is behind each pill = Sesuaikan teks dan ikon dengan latar belakang di balik setiap pil
+Glass blur, blend and auto-contrast are in Appearance. = Blur kaca, pemaduan, dan kontras otomatis ada di Tampilan.
 Shadows = Bayangan
 Round corners = Sudut membulat
 Border = Tepi

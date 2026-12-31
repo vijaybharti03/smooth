@@ -444,6 +444,7 @@ Blend bar with app = 工具列隨應用程式融色
 Mirror the screen edge beside the bar without covering controls = 鏡像工具列旁的螢幕邊緣，不遮擋應用程式控制項
 Auto-contrast pill text = 膠囊文字自動對比度
 Flip text and icons to match what is behind each pill = 根據每個膠囊背後的畫面自動翻轉文字和圖示顏色
+Glass blur, blend and auto-contrast are in Appearance. = 玻璃模糊、融色和自動對比度位於「外觀」中。
 Shadows = 陰影
 Round corners = 圓角
 Border = 邊框

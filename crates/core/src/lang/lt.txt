@@ -447,6 +447,7 @@ Blend bar with app = Suliėti juostą su programa
 Mirror the screen edge beside the bar without covering controls = Atspindi ekrano kraštą šalia juostos neuždengdamas valdiklių
 Auto-contrast pill text = Automatinis teksto kontrastas
 Flip text and icons to match what is behind each pill = Pritaiko tekstą ir piktogramas prie fono už kiekvienos kapsulės
+Glass blur, blend and auto-contrast are in Appearance. = Stiklo suliejimas, pritaikymas ir automatinis kontrastas yra Išvaizdoje.
 Shadows = Šešėliai
 Round corners = Užapvalinti kampai
 Border = Kraštelis

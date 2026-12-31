@@ -445,6 +445,7 @@ Blend bar with app = Sulata riba rakendusega
 Mirror the screen edge beside the bar without covering controls = Peegeldab ekraani serva riba kõrval ilma nuppe katmata
 Auto-contrast pill text = Automaatne tekstikontrast
 Flip text and icons to match what is behind each pill = Muudab teksti ja ikoonid vastavalt taustale iga elemendi taga
+Glass blur, blend and auto-contrast are in Appearance. = Klaasi hägusus, sulatamine ja automaatne kontrast on Välimuse all.
 Shadows = Varjud
 Round corners = Ümarad nurgad
 Border = Ääris

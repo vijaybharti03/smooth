@@ -448,6 +448,7 @@ Blend bar with app = Stopi traku s aplikacijom
 Mirror the screen edge beside the bar without covering controls = Zrcali rub zaslona pokraj trake bez prekrivanja kontrola
 Auto-contrast pill text = Automatski kontrast teksta
 Flip text and icons to match what is behind each pill = Prilagođava tekst i ikone pozadini iza svake pilule
+Glass blur, blend and auto-contrast are in Appearance. = Zamućenje stakla, stapanje i automatski kontrast nalaze se u Izgledu.
 Shadows = Sjene
 Round corners = Zaobljeni kutovi
 Border = Obrub

@@ -440,6 +440,7 @@ Blend bar with app = Dopasuj pasek do aplikacji
 Mirror the screen edge beside the bar without covering controls = Odbija krawędź ekranu obok paska bez zasłaniania kontrolek
 Auto-contrast pill text = Automatyczny kontrast tekstu
 Flip text and icons to match what is behind each pill = Dopasuj tekst i ikony do tła za każdą kapsułą
+Glass blur, blend and auto-contrast are in Appearance. = Rozmycie szkła, dopasowanie i automatyczny kontrast są w sekcji Wygląd.
 Shadows = Cienie
 Round corners = Zaokrąglenie rogów
 Border = Obramowanie

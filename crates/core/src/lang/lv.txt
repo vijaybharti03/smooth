@@ -447,6 +447,7 @@ Blend bar with app = Sapludināt joslu ar lietotni
 Mirror the screen edge beside the bar without covering controls = Atspoguļo ekrāna malu pie joslas, neaizsedzot vadīklas
 Auto-contrast pill text = Automātisks teksta kontrasts
 Flip text and icons to match what is behind each pill = Pielāgo tekstu un ikonas fonam aiz katras kapsulas
+Glass blur, blend and auto-contrast are in Appearance. = Stikla izpludināšana, sapludināšana un automātiskais kontrasts ir Izskatā.
 Shadows = Ēnas
 Round corners = Noapaļoti stūri
 Border = Apmale

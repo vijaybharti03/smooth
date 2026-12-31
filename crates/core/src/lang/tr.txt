@@ -445,6 +445,7 @@ Blend bar with app = Çubuğu uygulamayla bütünleştir
 Mirror the screen edge beside the bar without covering controls = Denetimleri kapatmadan çubuğun yanındaki ekran kenarını yansıtır
 Auto-contrast pill text = Otomatik metin kontrastı
 Flip text and icons to match what is behind each pill = Metin ve simgeleri her hapın arkasındaki arka plana göre değiştir
+Glass blur, blend and auto-contrast are in Appearance. = Cam bulanıklığı, bütünleştirme ve otomatik kontrast Görünüm bölümündedir.
 Shadows = Gölgeler
 Round corners = Köşe yuvarlaklığı
 Border = Kenarlık

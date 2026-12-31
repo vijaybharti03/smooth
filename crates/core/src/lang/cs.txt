@@ -441,6 +441,7 @@ Blend bar with app = Prolnout lištu s aplikací
 Mirror the screen edge beside the bar without covering controls = Zrcadlit okraj obrazovky vedle lišty bez zakrytí ovládacích prvků
 Auto-contrast pill text = Automatický kontrast textu
 Flip text and icons to match what is behind each pill = Přepínat text a ikony podle pozadí za každou kapslí
+Glass blur, blend and auto-contrast are in Appearance. = Rozostření skla, prolnutí a automatický kontrast najdete ve Vzhledu.
 Shadows = Stíny
 Round corners = Zaoblení rohů
 Border = Okraj

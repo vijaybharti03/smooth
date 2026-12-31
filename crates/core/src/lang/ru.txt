@@ -442,6 +442,7 @@ Blend bar with app = Сливать панель с приложением
 Mirror the screen edge beside the bar without covering controls = Отражает край экрана рядом с панелью, не перекрывая элементы управления
 Auto-contrast pill text = Автоконтраст текста капсул
 Flip text and icons to match what is behind each pill = Менять цвет текста и значков под фон за каждой капсулой
+Glass blur, blend and auto-contrast are in Appearance. = Размытие стекла, слияние и автоконтраст находятся в разделе «Оформление».
 Shadows = Тени
 Round corners = Скругление углов
 Border = Рамка

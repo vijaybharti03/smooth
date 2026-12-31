@@ -446,6 +446,7 @@ Blend bar with app = Hòa thanh với ứng dụng
 Mirror the screen edge beside the bar without covering controls = Phản chiếu cạnh màn hình sát thanh mà không che nút điều khiển
 Auto-contrast pill text = Tự động tương phản chữ
 Flip text and icons to match what is behind each pill = Đổi màu chữ và biểu tượng cho phù hợp với nền sau mỗi viên thuốc
+Glass blur, blend and auto-contrast are in Appearance. = Độ mờ kính, hòa thanh và tự động tương phản nằm trong Giao diện.
 Shadows = Bóng đổ
 Round corners = Bo góc
 Border = Viền

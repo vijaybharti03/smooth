@@ -352,6 +352,8 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "look.glass",
             "look.tint",
             "look.blur",
+            "bar.blend_app",
+            "bar.auto_contrast",
             "look.shadows",
             "look.corners",
             "look.border",
@@ -372,8 +374,6 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.floating_panels",
             "bar.apps_align",
             "bar.stretch_apps",
-            "bar.blend_app",
-            "bar.auto_contrast",
             "bar.free_place",
             "bar.positions",
             "bar.hide",
@@ -720,6 +720,7 @@ fn bar(l: &mut List) {
         tr("One strip of glass from side to side"),
         picks!(cfg.bar.backing, bar.backing; tr("Off") => Backing::Off, tr("When maximised") => Backing::Filled, tr("Always") => Backing::Always),
     );
+    l.note(tr("Glass blur, blend and auto-contrast are in Appearance."));
     if !cfg.bar.edge.upright() {
         let set_align = |align: AppsAlign, pos: f32| {
             Act::Set(Rc::new(move |c| {

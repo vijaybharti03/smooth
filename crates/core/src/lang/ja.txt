@@ -444,6 +444,7 @@ Blend bar with app = バーをアプリになじませる
 Mirror the screen edge beside the bar without covering controls = 操作を隠さずにバーの隣の画面端を映り込ませます
 Auto-contrast pill text = ピル文字の自動コントラスト
 Flip text and icons to match what is behind each pill = 各ピルの背景に合わせて文字とアイコンを反転します
+Glass blur, blend and auto-contrast are in Appearance. = ガラスのぼかし・なじませ・自動コントラストは「外観」にあります。
 Shadows = 影
 Round corners = 角の丸み
 Border = 枠線

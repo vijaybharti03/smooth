@@ -445,6 +445,7 @@ Blend bar with app = Blend bjælke med app
 Mirror the screen edge beside the bar without covering controls = Spejler skærmkanten ved siden af bjælken uden at dække knapper
 Auto-contrast pill text = Automatisk tekstkontrast
 Flip text and icons to match what is behind each pill = Skift tekst og ikoner efter baggrunden bag hver pille
+Glass blur, blend and auto-contrast are in Appearance. = Glasslør, blending og automatisk kontrast findes under Udseende.
 Shadows = Skygger
 Round corners = Runde hjørner
 Border = Kant

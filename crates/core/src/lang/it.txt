@@ -440,6 +440,7 @@ Blend bar with app = Fondi la barra con l'app
 Mirror the screen edge beside the bar without covering controls = Rispecchia il bordo dello schermo accanto alla barra senza coprire i controlli
 Auto-contrast pill text = Contrasto automatico del testo
 Flip text and icons to match what is behind each pill = Adatta testo e icone allo sfondo dietro ogni pillola
+Glass blur, blend and auto-contrast are in Appearance. = Sfocatura vetro, fusione e contrasto automatico si trovano in Aspetto.
 Shadows = Ombre
 Round corners = Angoli arrotondati
 Border = Bordo

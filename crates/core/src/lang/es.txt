@@ -448,6 +448,7 @@ Blend bar with app = Mezclar barra con la app
 Mirror the screen edge beside the bar without covering controls = Refleja el borde de la pantalla junto a la barra sin tapar controles
 Auto-contrast pill text = Contraste automático del texto
 Flip text and icons to match what is behind each pill = Invertir el texto y los iconos según el fondo detrás de cada pastilla
+Glass blur, blend and auto-contrast are in Appearance. = El desenfoque, la mezcla y el contraste automático están en Apariencia.
 Shadows = Sombras
 Round corners = Esquinas redondeadas
 Border = Borde

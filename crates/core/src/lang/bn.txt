@@ -444,6 +444,7 @@ Blend bar with app = অ্যাপের সাথে বার মেশা�
 Mirror the screen edge beside the bar without covering controls = নিয়ন্ত্রণ না ঢেকে বারের পাশের স্ক্রিনের প্রান্ত প্রতিফলিত করে
 Auto-contrast pill text = পিল টেক্সটের অটো-কনট্রাস্ট
 Flip text and icons to match what is behind each pill = প্রতিটি পিলের পেছনের পটভূমি অনুযায়ী টেক্সট ও আইকনের রঙ বদলান
+Glass blur, blend and auto-contrast are in Appearance. = গ্লাস ব্লার, ব্লেন্ড ও অটো-কনট্রাস্ট অ্যাপিয়ারেন্সে রয়েছে।
 Shadows = ছায়া
 Round corners = গোল কোনা
 Border = সীমারেখা

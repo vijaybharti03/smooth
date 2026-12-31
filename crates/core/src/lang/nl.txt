@@ -446,6 +446,7 @@ Blend bar with app = Meng balk met app
 Mirror the screen edge beside the bar without covering controls = Spiegelt de schermrand naast de balk zonder bediening te bedekken
 Auto-contrast pill text = Automatisch tekstcontrast
 Flip text and icons to match what is behind each pill = Pas tekst en pictogrammen aan de achtergrond achter elke pil aan
+Glass blur, blend and auto-contrast are in Appearance. = Glasvervaging, mengen en automatisch contrast staan bij Weergave.
 Shadows = Schaduwen
 Round corners = Ronde hoeken
 Border = Rand

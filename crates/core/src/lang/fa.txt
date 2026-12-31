@@ -450,6 +450,7 @@ Blend bar with app = ترکیب نوار با برنامه
 Mirror the screen edge beside the bar without covering controls = لبه صفحه کنار نوار را بدون پوشاندن دکمه‌ها بازتاب می‌دهد
 Auto-contrast pill text = کنتراست خودکار متن نوار
 Flip text and icons to match what is behind each pill = تغییر رنگ متن و نمادها متناسب با پس‌زمینه پشت هر بخش
+Glass blur, blend and auto-contrast are in Appearance. = تاری شیشه، ترکیب و کنتراست خودکار در بخش ظاهر قرار دارند.
 Shadows = سایه‌ها
 Round corners = گوشه‌های گرد
 Border = حاشیه

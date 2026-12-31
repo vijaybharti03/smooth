@@ -446,6 +446,7 @@ Blend bar with app = Поєднувати панель із застосунко
 Mirror the screen edge beside the bar without covering controls = Віддзеркалює край екрана біля панелі, не перекриваючи елементи керування
 Auto-contrast pill text = Автоконтраст тексту капсул
 Flip text and icons to match what is behind each pill = Змінювати колір тексту та значків під фон за кожною капсулою
+Glass blur, blend and auto-contrast are in Appearance. = Розмиття скла, поєднання та автоконтраст містяться в розділі «Вигляд».
 Shadows = Тіні
 Round corners = Заокруглені кути
 Border = Рамка

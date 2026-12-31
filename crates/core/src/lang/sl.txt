@@ -447,6 +447,7 @@ Blend bar with app = Zlij vrstico z aplikacijo
 Mirror the screen edge beside the bar without covering controls = Zrcali rob zaslona ob vrstici, ne da bi prekrila gumbe
 Auto-contrast pill text = Samodejni kontrast besedila
 Flip text and icons to match what is behind each pill = Prilagodi besedilo in ikone ozadju za vsako kapsulo
+Glass blur, blend and auto-contrast are in Appearance. = Zameglitev stekla, zlivanje in samodejni kontrast so v Videzu.
 Shadows = Sence
 Round corners = Zaobljeni vogali
 Border = Obroba

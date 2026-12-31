@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.7.4
+
+### Fixed
+
+- Fixed per-pill **Auto-contrast pill text** so bar text, clock, status glyphs, meters, and pill labels actually switch between light and dark ink on white/dark app pages (`Flow::new` previously ignored the per-pill adaptive palette and stayed on the global theme color).
+- Grouped **Blend bar with app** and **Auto-contrast pill text** under the Appearance page reset keys and added a note in **Settings → Bar** pointing directly to **Appearance → Glass**.
+
 ## 0.7.3
 
 ### Added

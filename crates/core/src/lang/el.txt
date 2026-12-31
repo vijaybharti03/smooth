@@ -445,6 +445,7 @@ Blend bar with app = Ανάμειξη γραμμής με εφαρμογή
 Mirror the screen edge beside the bar without covering controls = Κατοπτρίζει την άκρη της οθόνης δίπλα στη γραμμή χωρίς να καλύπτει στοιχεία
 Auto-contrast pill text = Αυτόματη αντίθεση κειμένου
 Flip text and icons to match what is behind each pill = Αντιστροφή κειμένου και εικονιδίων ανάλογα με το φόντο κάθε στοιχείου
+Glass blur, blend and auto-contrast are in Appearance. = Το θάμπωμα γυαλιού, η ανάμειξη και η αυτόματη αντίθεση βρίσκονται στην Εμφάνιση.
 Shadows = Σκιές
 Round corners = Στρογγυλεμένες γωνίες
 Border = Περίγραμμα

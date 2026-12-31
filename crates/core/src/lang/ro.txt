@@ -443,6 +443,7 @@ Blend bar with app = Îmbină bara cu aplicația
 Mirror the screen edge beside the bar without covering controls = Oglindește marginea ecranului lângă bară fără a acoperi comenzile
 Auto-contrast pill text = Contrast automat al textului
 Flip text and icons to match what is behind each pill = Inversează textul și pictogramele după fundalul din spatele fiecărei pastile
+Glass blur, blend and auto-contrast are in Appearance. = Estomparea sticlei, îmbinarea și contrastul automat sunt în Aspect.
 Shadows = Umbre
 Round corners = Colțuri rotunjite
 Border = Chenar

@@ -446,6 +446,7 @@ Blend bar with app = Sulauta palkki sovellukseen
 Mirror the screen edge beside the bar without covering controls = Heijastaa näytön reunan palkin vierestä peittämättä säätimiä
 Auto-contrast pill text = Tekstin automaattinen kontrasti
 Flip text and icons to match what is behind each pill = Vaihtaa tekstin ja kuvakkeet kunkin pillerin taustan mukaan
+Glass blur, blend and auto-contrast are in Appearance. = Lasin sumennus, sulautus ja automaattinen kontrasti ovat Ulkoasussa.
 Shadows = Varjot
 Round corners = Pyöristetyt kulmat
 Border = Reunus

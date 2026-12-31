@@ -448,6 +448,7 @@ Blend bar with app = Сливане на лентата с приложение�
 Mirror the screen edge beside the bar without covering controls = Отразява ръба на екрана до лентата, без да закрива контролите
 Auto-contrast pill text = Автоматичен контраст на текста
 Flip text and icons to match what is behind each pill = Обръща текста и иконите според фона зад всеки елемент
+Glass blur, blend and auto-contrast are in Appearance. = Замъгляването, сливането и автоматичният контраст са във Външен вид.
 Shadows = Сенки
 Round corners = Заоблени ъгли
 Border = Рамка

@@ -442,6 +442,7 @@ Blend bar with app = Sáv összemosása az alkalmazással
 Mirror the screen edge beside the bar without covering controls = Tükrözi a sáv melletti képernyőszélt a vezérlők takarása nélkül
 Auto-contrast pill text = Automatikus szövegkontraszt
 Flip text and icons to match what is behind each pill = A szöveg és az ikonok váltása az egyes kapszulák háttere szerint
+Glass blur, blend and auto-contrast are in Appearance. = Az üveghomályosítás, az összemosás és az automatikus kontraszt a Megjelenésben van.
 Shadows = Árnyékok
 Round corners = Lekerekített sarkok
 Border = Szegély

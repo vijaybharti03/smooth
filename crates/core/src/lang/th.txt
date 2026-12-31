@@ -446,6 +446,7 @@ Blend bar with app = กลืนแถบเข้ากับแอป
 Mirror the screen edge beside the bar without covering controls = สะท้อนขอบหน้าจอข้างแถบโดยไม่บังปุ่มควบคุม
 Auto-contrast pill text = คอนทราสต์ข้อความอัตโนมัติ
 Flip text and icons to match what is behind each pill = สลับสีข้อความและไอคอนให้เหมาะกับพื้นหลังหลังแต่ละแคปซูล
+Glass blur, blend and auto-contrast are in Appearance. = ความเบลอกระจก การกลืนแถบ และคอนทราสต์อัตโนมัติอยู่ในรูปลักษณ์
 Shadows = เงา
 Round corners = มุมมน
 Border = เส้นขอบ

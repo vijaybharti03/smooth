@@ -450,6 +450,7 @@ Blend bar with app = دمج الشريط مع التطبيق
 Mirror the screen edge beside the bar without covering controls = يعكس حافة الشاشة بجانب الشريط دون تغطية عناصر التحكم
 Auto-contrast pill text = تباين تلقائي لنص الشريط
 Flip text and icons to match what is behind each pill = عكس لون النص والأيقونات ليطابق الخلفية خلف كل عنصر
+Glass blur, blend and auto-contrast are in Appearance. = توجد إعدادات ضبابية الزجاج والدمج والتباين التلقائي في قسم المظهر.
 Shadows = الظلال
 Round corners = زوايا مستديرة
 Border = الإطار

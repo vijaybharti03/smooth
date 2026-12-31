@@ -446,6 +446,7 @@ Blend bar with app = Тақтаны қолданбамен үйлестіру
 Mirror the screen edge beside the bar without covering controls = Басқару элементтерін жаппай, тақта жанындағы экран жиегін шағылыстырады
 Auto-contrast pill text = Мәтіннің автоматты контрасты
 Flip text and icons to match what is behind each pill = Әр элементтің артындағы фонға сай мәтін мен белгішелерді ауыстырады
+Glass blur, blend and auto-contrast are in Appearance. = Шыны бұлдырлығы, үйлестіру және автоматты контраст Көрініс бөлімінде.
 Shadows = Көлеңкелер
 Round corners = Дөңгелек бұрыштар
 Border = Жиек

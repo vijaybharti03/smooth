@@ -68,7 +68,8 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
             Island::Pill => pill_height(st, ctx.monitor),
             _ => H,
         };
-        Flow { ui, sh, c: st.pal, x: 0.0, h, down }
+        let c = ui.as_ref().map_or(st.pal, |u| u.c);
+        Flow { ui, sh, c, x: 0.0, h, down }
     }
     fn size(&self) -> (f32, f32) {
         if self.down {
