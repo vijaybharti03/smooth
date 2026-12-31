@@ -879,6 +879,7 @@ mod tests {
             let (mut ctx, mut st) = screen(1920.0, 1080.0);
             st.cfg.bar.apps_align = AppsAlign::Center;
             st.cfg.bar.stretch_apps = false;
+            st.cfg.bar.smaller_buttons = SmallerButtons::Never;
             st.cfg.bar.order = vec![Island::Apps, Island::Pill, i, Island::Status];
             let row = islands(&st, &sh, &mut ctx, None);
             // Just too narrow for the button at rest.
