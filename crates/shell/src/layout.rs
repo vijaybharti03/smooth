@@ -536,6 +536,8 @@ mod tests {
     fn from_right_to_left_the_bar_begins_on_the_right() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.apps_align = AppsAlign::Center;
+        st.cfg.bar.stretch_apps = false;
         st.cfg.bar.arrange(smooth_core::config::Layout::Windows);
         let pill = Some((Island::Pill, (456.0, 700.0)));
         for edge in Edge::ALL.iter().copied() {
@@ -755,6 +757,8 @@ mod tests {
         let sh = shared();
         for right in [false, true] {
             let (mut ctx, mut st) = screen(1920.0, 1080.0);
+            st.cfg.bar.apps_align = AppsAlign::Center;
+            st.cfg.bar.stretch_apps = false;
             if right {
                 spread(&mut st);
             }
@@ -873,6 +877,8 @@ mod tests {
         let sh = shared();
         for i in [Island::Cpu, Island::Ai, Island::Wallpaper] {
             let (mut ctx, mut st) = screen(1920.0, 1080.0);
+            st.cfg.bar.apps_align = AppsAlign::Center;
+            st.cfg.bar.stretch_apps = false;
             st.cfg.bar.order = vec![Island::Apps, Island::Pill, i, Island::Status];
             let row = islands(&st, &sh, &mut ctx, None);
             // Just too narrow for the button at rest.
@@ -899,6 +905,7 @@ mod tests {
     fn titles_stand_next_to_the_icons_while_there_is_room() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.stretch_apps = false;
         (st.cfg.bar.several, st.cfg.bar.titles) = (smooth_core::config::Several::Apart, true);
         let mut wide = |n: isize, on| {
             st.tasks = vec![smooth_core::tasks::Task { id: "a".into(), windows: (1..=n).collect(), pinned: true }];
@@ -924,7 +931,9 @@ mod tests {
     #[test]
     fn panels_follow_their_island() {
         let sh = shared();
-        let (mut ctx, st) = screen(1920.0, 1080.0);
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.apps_align = AppsAlign::Center;
+        st.cfg.bar.stretch_apps = false;
         let open = islands(&st, &sh, &mut ctx, Some((Island::Pill, (640.0, 615.0))));
         let rest = islands(&st, &sh, &mut ctx, None);
         let at = |places: &[(Island, Rect)], i| places.iter().find(|p| p.0 == i).unwrap().1;
@@ -1020,6 +1029,8 @@ mod tests {
         let sh = shared();
         for order in [[Island::Status, Island::Pill, Island::Apps], [Island::Apps, Island::Pill, Island::Status]] {
             let (mut ctx, mut st) = screen(2560.0, 1440.0);
+            st.cfg.bar.apps_align = AppsAlign::Center;
+            st.cfg.bar.stretch_apps = false;
             st.cfg.bar.order = order.to_vec();
             let open = islands(&st, &sh, &mut ctx, Some((Island::Pill, (640.0, 615.0))));
             let rest = islands(&st, &sh, &mut ctx, None);
@@ -1036,6 +1047,8 @@ mod tests {
     fn what_finds_no_room_is_told() {
         let sh = shared();
         let (ctx, mut st) = screen(2560.0, 1440.0);
+        st.cfg.bar.apps_align = AppsAlign::Center;
+        st.cfg.bar.stretch_apps = false;
         st.cfg.bar.toggle_tray_pin("app:chat:1");
         assert_eq!(no_room(&st, &sh, ctx), [], "an empty group of tray icons does not count");
         st.cfg.bar.order = Island::ALL.to_vec();
@@ -1047,6 +1060,8 @@ mod tests {
         let sh = shared();
         for distance in [0.0, 8.0, 24.0] {
             let (mut ctx, mut st) = screen(1920.0, 1080.0);
+            st.cfg.bar.apps_align = AppsAlign::Center;
+            st.cfg.bar.stretch_apps = false;
             st.cfg.bar.arrange(smooth_core::config::Layout::Windows);
             st.cfg.bar.distance = distance;
             for edge in Edge::ALL.iter().copied() {
