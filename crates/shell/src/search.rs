@@ -369,7 +369,7 @@ mod tests {
     #[test]
     fn a_page_is_found_with_windows_in_front() {
         let st = state();
-        let first = |q: &str| results(st, q)[0].title.clone();
+        let first = |q: &str| results(&st, q)[0].title.clone();
         for (typed, page) in [
             ("windows recovery", "Recovery"),
             ("Windows restore point", "Create a restore point"),
