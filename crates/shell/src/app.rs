@@ -1137,8 +1137,8 @@ impl App {
             Tick::Reread => self.reread(),
             Tick::Restyle => self.restyle(),
             Tick::Blend => {
-                if self.st.cfg.bar.blend_app && !self.solid() {
-                    let force = self.screens.iter().any(|s| s.needs_blend(&self.st) && !s.blend_ready());
+                if (self.st.cfg.bar.blend_app || self.st.cfg.bar.auto_contrast) && !self.solid() {
+                    let force = self.screens.iter().any(|s| s.needs_blend(&self.st) && !s.blend_ready(&self.st));
                     let screens: Vec<_> = self.screens.iter().filter(|s| s.needs_blend(&self.st)).filter_map(|s| s.blend_rect(&self.st)).collect();
                     if !screens.is_empty() {
                         let _ = self.to.blend.send(BlendAsk { screens, force });
@@ -1946,7 +1946,7 @@ impl App {
             Msg::Blend(frames) => {
                 for (id, p) in frames {
                     if let Some(s) = self.screens.iter_mut().find(|s| s.m.id == id) {
-                        let _ = s.set_blend(&self.st, p);
+                        let _ = s.set_blend(&self.st, self.motion, p);
                     }
                 }
             }
@@ -2055,7 +2055,7 @@ impl App {
             let wall = self.walls.get(&s.m.id).filter(|_| use_wall);
             let _ = s.restyle(&self.st, self.motion, solid, wall);
         }
-        if self.st.cfg.bar.blend_app && !solid && !self.waiting(Tick::Blend) {
+        if (self.st.cfg.bar.blend_app || self.st.cfg.bar.auto_contrast) && !solid && !self.waiting(Tick::Blend) {
             self.after(Tick::Blend, 50);
         }
         self.dirty = topic::ALL;
@@ -3646,12 +3646,19 @@ impl App {
             || was.bar.stretch_apps != now.bar.stretch_apps
             || was.bar.backing != now.bar.backing
             || was.bar.blend_app != now.bar.blend_app
+            || was.bar.auto_contrast != now.bar.auto_contrast
             || was.bar.distance != now.bar.distance
             || was.bar.apps_align != now.bar.apps_align
         {
             self.after(Tick::Restyle, 0);
         }
-        if was.bar.blend_app != now.bar.blend_app || was.bar.distance != now.bar.distance || was.look.glass != now.look.glass || was.look.blur != now.look.blur {
+        if was.bar.blend_app != now.bar.blend_app
+            || was.bar.auto_contrast != now.bar.auto_contrast
+            || was.bar.distance != now.bar.distance
+            || was.look.glass != now.look.glass
+            || was.look.blur != now.look.blur
+            || was.look.tint != now.look.tint
+        {
             self.after(Tick::Blend, 0);
         }
         if now.bar.zone(Island::Wallpaper).is_some() && was.bar.zone(Island::Wallpaper).is_none() {

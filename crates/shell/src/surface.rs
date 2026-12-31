@@ -8,7 +8,7 @@ use smooth_compose::parts::{glide, push, soft_edges, Caret, Frame, Lens, Marquee
 use smooth_compose::play;
 use smooth_compose::reading::reads_rtl;
 use smooth_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
-use smooth_core::color::Color;
+use smooth_core::color::{Color, Palette};
 use smooth_core::config::Edge;
 use smooth_core::date::Date;
 use smooth_core::start::{Target, Tile, Zone};
@@ -474,6 +474,7 @@ pub struct Page {
     /// On their way out: from where to take them, and when.
     gone: Vec<(ContainerVisual, Visual, Instant)>,
     turned: bool,
+    sprite_tone: Option<(bool, Option<Color>)>,
     /// Follows the pointer, so it is not told where to be.
     pub held: Option<String>,
     pub out: Out,
@@ -509,6 +510,7 @@ impl Page {
             sprites: HashMap::new(),
             gone: vec![],
             turned: false,
+            sprite_tone: None,
             held: None,
             out: Out::default(),
         })
@@ -574,7 +576,7 @@ impl Page {
 
     /// `at`: the glass' target in units of the interface. `swap`: another list under the same
     /// chrome, so the list cross-fades and starts at its top, however alike the two lists are.
-    fn paint(&mut self, cx: &Cx, glass: &Glass, w: &What, at: Rect, swap: bool) -> Result<()> {
+    fn paint(&mut self, cx: &Cx, glass: &Glass, w: &What, at: Rect, swap: bool, pal: Option<Palette>, halo: Option<Color>) -> Result<()> {
         let k = cx.scale;
         let p = px(at, k);
         if (p.w, p.h) != (self.size.w, self.size.h) {
@@ -597,13 +599,14 @@ impl Page {
         }
         let mut out = Out::default();
         self.chrome.paint(at.w, at.h, k, |p| {
-            let mut ui = Ui::new(p, cx.st, cx.ctx);
+            p.set_halo(halo);
+            let mut ui = Ui::new_with(p, cx.st, cx.ctx, pal.unwrap_or(cx.st.pal));
             views::draw(&mut ui, w);
             out = ui.done();
         })?;
         self.out = out;
         self.parts(cx, soft)?;
-        self.sprites(cx)?;
+        self.sprites(cx, pal, halo)?;
         let (body, day) = (self.body.take(), self.day.take());
         self.body = self.lay(cx, w, body, self.out.body, None, swap)?;
         self.day = self.lay(cx, w, day, self.out.day, Some(cx.st.day), false)?;
@@ -678,7 +681,8 @@ impl Page {
         match self.out.marquee.clone() {
             Some((r, t, s)) => {
                 let r = px(r, k);
-                if self.marquee.as_ref().is_none_or(|m| m.0 != r || m.1 != t) {
+                let now = format!("{t}\n{:?}", s.color);
+                if self.marquee.as_ref().is_none_or(|m| m.0 != r || m.1 != now) {
                     if let Some(m) = self.marquee.take() {
                         self.part_out(cx, m.2.visual.cast()?, soft)?;
                     }
@@ -687,7 +691,7 @@ impl Page {
                         fade(&m.visual, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
                     }
                     kids.InsertAtTop(&m.visual)?;
-                    self.marquee = Some((r, t, m));
+                    self.marquee = Some((r, now, m));
                 }
             }
             None => {
@@ -743,11 +747,15 @@ impl Page {
     }
 
     /// Match the sprites on screen with the ones the view declared: move, change, add, remove.
-    fn sprites(&mut self, cx: &Cx) -> Result<()> {
+    fn sprites(&mut self, cx: &Cx, pal: Option<Palette>, halo: Option<Color>) -> Result<()> {
         let k = cx.scale;
         let kids = self.above.Children()?;
         let edge = cx.st.cfg.bar.edge;
         let (long, deep) = edge.turn((self.size.w, self.size.h));
+        let pal_eff = pal.unwrap_or(cx.st.pal);
+        let tone = (pal_eff.dark, halo);
+        let tone_changed = self.sprite_tone != Some(tone);
+        self.sprite_tone = Some(tone);
         let list = std::mem::take(&mut self.out.sprites);
         let first = self.sprites.is_empty();
         let mut old = std::mem::take(&mut self.sprites);
@@ -771,7 +779,8 @@ impl Page {
                     d.go(r, q, cx.motion.follow(), cx.motion.content_in())?;
                 }
                 _ => {
-                    let changed = live.sprite.draw != s.draw || live.sprite.r.w != s.r.w;
+                    let recolor = tone_changed && !matches!(s.draw, Drawn::Icon(..));
+                    let changed = live.sprite.draw != s.draw || live.sprite.r.w != s.r.w || recolor;
                     if live.pic.is_none() {
                         let (holder, l) = (cx.gfx.compositor.CreateContainerVisual()?, cx.gfx.layer()?);
                         holder.Children()?.InsertAtTop(&l.visual)?;
@@ -783,8 +792,9 @@ impl Page {
                         // Twice the pixels where the picture may grow.
                         let more = if s.magnify { 2.0 } else { 1.0 };
                         l.paint(s.r.w, s.r.h, k * more, |p| {
+                            p.set_halo(if matches!(s.draw, Drawn::Icon(..)) { None } else { halo });
                             let a = p.area();
-                            draw_sprite(p, &cx.st.pal, &s.draw, a)
+                            draw_sprite(p, &pal_eff, &s.draw, a)
                         })?;
                         l.stretch()?;
                         l.visual.SetSize(Vector2 { X: r.w, Y: r.h })?;
@@ -1178,6 +1188,9 @@ pub struct Surface {
     old: Vec<(Page, Instant)>,
     /// Where it is or is heading, in units of the interface.
     pub rect: Rect,
+    /// Per-pill adaptive palette and optional clear-glass halo (only set on resting islands).
+    pub pal_override: Option<Palette>,
+    pub halo: Option<Color>,
 }
 
 impl Surface {
@@ -1189,10 +1202,35 @@ impl Surface {
         }
         glass.style(style, &cx.st.pal)?;
         glass.set_anchor(anchor.0, anchor.1)?;
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what, cx.ctx.monitor), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r };
+        let mut s = Surface {
+            what: what.clone(),
+            key: views::key(cx.st, what, cx.ctx.monitor),
+            swapped: false,
+            page: Page::new(cx, &glass)?,
+            glass,
+            old: vec![],
+            rect: r,
+            pal_override: None,
+            halo: None,
+        };
         s.glass.move_to(s.shape(cx, r), None)?;
-        s.page.paint(cx, &s.glass, what, r, false)?;
+        s.page.paint(cx, &s.glass, what, r, false, None, None)?;
         Ok(s)
+    }
+    pub fn clear_tone(&mut self) {
+        self.pal_override = None;
+        self.halo = None;
+    }
+    /// Apply an adaptive palette and optional text halo to a resting island without rebuilding its sprites.
+    pub fn set_tone(&mut self, cx: &Cx, style: &GlassStyle, pal: Option<Palette>, halo: Option<Color>) -> Result<bool> {
+        if self.pal_override == pal && self.halo == halo {
+            return Ok(false);
+        }
+        self.pal_override = pal;
+        self.halo = halo;
+        self.glass.style(style, &pal.unwrap_or(cx.st.pal))?;
+        self.page.paint(cx, &self.glass, &self.what, self.rect, false, pal, halo)?;
+        Ok(true)
     }
     fn shape(&self, cx: &Cx, r: Rect) -> Shape {
         Shape { rect: px(r, cx.scale), radius: views::radius(cx.st, &self.what, (r.w, r.h)) * cx.scale }
@@ -1239,12 +1277,15 @@ impl Surface {
             change = views::Change::Page;
         }
         self.what = what.clone();
+        if !matches!(what, What::Island(_)) {
+            self.clear_tone();
+        }
         let sized = (px(r, cx.scale).w, px(r, cx.scale).h) != (self.page.size.w, self.page.size.h);
         if change == views::Change::Content {
             // The chrome is painted again where it stands; only the list cross-fades.
             self.key = key;
             self.swapped = true;
-            self.page.paint(cx, &self.glass, what, r, true)?;
+            self.page.paint(cx, &self.glass, what, r, true, self.pal_override, self.halo)?;
         } else if change == views::Change::Page {
             self.key = key;
             let ring = self.page.ring.as_ref().and_then(|f| f.at());
@@ -1260,7 +1301,7 @@ impl Surface {
                     self.glass.pin(&next.above, next.size.w, next.size.h)?;
                     next.ring = Some(f);
                 }
-                next.paint(cx, &self.glass, what, r, false)
+                next.paint(cx, &self.glass, what, r, false, self.pal_override, self.halo)
             };
             // Half a page must not stay behind.
             fill().inspect_err(|_| next.remove(&self.glass))?;
@@ -1272,19 +1313,19 @@ impl Surface {
             self.old.push((was, Instant::now() + out));
             entered.and(left)?;
         } else if sized || other || dirty & views::topics(what) != 0 {
-            self.page.paint(cx, &self.glass, what, r, false)?;
+            self.page.paint(cx, &self.glass, what, r, false, self.pal_override, self.halo)?;
         }
         self.rect = r;
         self.glass.move_to(self.shape(cx, r), spring)
     }
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
-        self.glass.style(style, &cx.st.pal)?;
+        self.glass.style(style, &self.pal_override.unwrap_or(cx.st.pal))?;
         for (p, _) in self.old.drain(..) {
             p.remove(&self.glass);
         }
         let mut next = Page::new(cx, &self.glass)?;
-        next.paint(cx, &self.glass, &self.what, self.rect, false).inspect_err(|_| next.remove(&self.glass))?;
+        next.paint(cx, &self.glass, &self.what, self.rect, false, self.pal_override, self.halo).inspect_err(|_| next.remove(&self.glass))?;
         if let (Some(b), Some(old)) = (&mut next.body, &self.page.body) {
             b.resume(cx, &self.what, old.scroll).inspect_err(|_| next.remove(&self.glass))?;
         }

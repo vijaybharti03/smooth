@@ -10,8 +10,8 @@ use smooth_compose::painter::Shared;
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
-use smooth_core::color::Color;
-use smooth_core::config::{AppsAlign, Backing, Corner, Edge, Glass as GlassKind, Island, StartAt, SwitcherAt, TrayDrop};
+use smooth_core::color::{Color, Palette};
+use smooth_core::config::{AppsAlign, Backing, Border, Corner, Edge, Glass as GlassKind, Island, StartAt, SwitcherAt, TrayDrop};
 use smooth_core::layout::Seat;
 use smooth_core::{rect, Rect};
 use smooth_motion::Motion;
@@ -19,6 +19,7 @@ use smooth_platform::image::Pixels;
 use smooth_platform::taskbar::{strip_rect, Strip};
 use smooth_platform::util::Monitor;
 use smooth_platform::wins::Landing;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use windows::core::*;
@@ -244,6 +245,8 @@ pub struct Overlay {
     blend_layer: Option<Layer>,
     blend_style: Option<GlassStyle>,
     blend_has: bool,
+    blend_pixels: Option<(u32, u32, Vec<u8>)>,
+    pill_tones: HashMap<Island, (bool, f32)>,
     lens: Lens,
     thumbs: Thumbs,
     thumbs_at: Option<Instant>,
@@ -340,6 +343,8 @@ impl Overlay {
             blend_layer: None,
             blend_style: None,
             blend_has: false,
+            blend_pixels: None,
+            pill_tones: HashMap::new(),
             lens: Lens::new(gfx)?,
             thumbs: Thumbs::new(show),
             thumbs_at: None,
@@ -449,6 +454,29 @@ impl Overlay {
         } else if self.blend_has {
             self.blend_style = self.make_blend_style(st)?;
         }
+        if !(st.cfg.bar.blend_app || st.cfg.bar.auto_contrast) || solid || self.edge.upright() {
+            self.blend_pixels = None;
+        }
+        if !self.auto_contrast_on(st) || solid {
+            self.pill_tones.clear();
+            for (_, s) in &mut self.bar {
+                s.clear_tone();
+            }
+        } else if self.blend_pixels.is_some() {
+            let rects: Vec<(Island, Rect)> = self.bar.iter().filter(|(_, s)| matches!(s.what, What::Island(_))).map(|(i, s)| (*i, s.rect)).collect();
+            let tones: Vec<(Island, Option<(Palette, Option<Color>)>)> = rects.into_iter().map(|(i, r)| (i, self.compute_tone(st, i, r))).collect();
+            for (i, tone) in tones {
+                if let Some((_, s)) = self.bar.iter_mut().find(|(id, _)| *id == i) {
+                    match tone {
+                        Some((pal, halo)) => {
+                            s.pal_override = Some(pal);
+                            s.halo = halo;
+                        }
+                        None => s.clear_tone(),
+                    }
+                }
+            }
+        }
         self.feel(st)?;
         let bar_style = if self.side == Side::Here { self.blend_style.as_ref().unwrap_or(&self.style) } else { &self.style };
         let use_frost = self.whole(st) && self.blend_style.is_none();
@@ -476,11 +504,72 @@ impl Overlay {
         done.and(self.touch.tint(Self::glow(st)))
     }
 
-    pub fn blend_ready(&self) -> bool {
-        self.blend_has
+    fn auto_contrast_on(&self, st: &State) -> bool {
+        st.cfg.bar.auto_contrast && !self.edge.upright() && st.look.transparency && st.contrast.is_none() && st.cfg.look.glass != GlassKind::Solid
+    }
+    fn pill_palette(st: &State, dark: bool, strength: f32) -> Palette {
+        let accent = match st.cfg.look.accent.as_str() {
+            "windows" => st.look.accent.map(|c| smooth_core::color::readable(smooth_core::color::rgb(c))),
+            c => Color::parse(c).map(|c| if dark { smooth_core::color::readable(c) } else { c }),
+        }
+        .unwrap_or(st.accent);
+        let mut pal = Palette::new(dark, accent, strength);
+        let line = match st.cfg.look.border {
+            Border::Normal => return pal,
+            Border::Clear if dark => Color::WHITE.alpha(0.45),
+            Border::Clear => Color::BLACK.alpha(0.30),
+            Border::Off => Color::WHITE.alpha(0.0),
+        };
+        pal.rim = (line, line.alpha(line.a * 0.6));
+        pal
+    }
+    fn compute_tone(&mut self, st: &State, i: Island, r: Rect) -> Option<(Palette, Option<Color>)> {
+        if !self.auto_contrast_on(st) || self.side != Side::Here || self.ctx.w <= 0.0 {
+            return None;
+        }
+        let (pw, ph, bgra) = self.blend_pixels.as_ref()?;
+        let x0 = ((r.x / self.ctx.w).clamp(0.0, 1.0) * *pw as f32).floor() as u32;
+        let x1 = ((r.right() / self.ctx.w).clamp(0.0, 1.0) * *pw as f32).ceil() as u32;
+        let (mean, spread) = smooth_core::color::slice_luma(bgra, *pw, *ph, x0, x1)?;
+        let was_dark = self.pill_tones.get(&i).map_or(st.pal.dark, |t| t.0);
+        let (dark, raw_scrim) = smooth_core::color::adaptive_tone(was_dark, mean, spread, st.cfg.look.tint);
+        let scrim = (raw_scrim * 20.0).round() / 20.0;
+        self.pill_tones.insert(i, (dark, scrim));
+        let strength = st.cfg.look.tint.max(scrim);
+        let pal = Self::pill_palette(st, dark, strength);
+        let halo = (st.cfg.look.tint < 0.15 && st.cfg.look.blur < 6.0).then_some(if dark { Color::BLACK.alpha(0.55) } else { Color::WHITE.alpha(0.65) });
+        Some((pal, halo))
+    }
+    fn apply_pill_tones(&mut self, st: &State, motion: Motion) -> Result<()> {
+        if !self.auto_contrast_on(st) || self.side != Side::Here || self.blend_pixels.is_none() {
+            return Ok(());
+        }
+        let rects: Vec<(Island, Rect)> = self.bar.iter().filter(|(_, s)| matches!(s.what, What::Island(_))).map(|(i, s)| (*i, s.rect)).collect();
+        let tones: Vec<(Island, Option<(Palette, Option<Color>)>)> = rects.into_iter().map(|(i, r)| (i, self.compute_tone(st, i, r))).collect();
+        let bar_style = self.blend_style.as_ref().unwrap_or(&self.style);
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
+        let mut done = Ok(());
+        for (i, tone) in tones {
+            if let Some((_, s)) = self.bar.iter_mut().find(|(id, _)| *id == i) {
+                let (pal, halo) = match tone {
+                    Some((pal, halo)) => (Some(pal), halo),
+                    None => (None, None),
+                };
+                if let Err(e) = s.set_tone(&cx, bar_style, pal, halo) {
+                    if done.is_ok() {
+                        done = Err(e);
+                    }
+                }
+            }
+        }
+        done
+    }
+
+    pub fn blend_ready(&self, st: &State) -> bool {
+        (!st.cfg.bar.blend_app || self.blend_has) && (!self.auto_contrast_on(st) || self.blend_pixels.is_some())
     }
     pub fn needs_blend(&self, st: &State) -> bool {
-        st.cfg.bar.blend_app
+        (st.cfg.bar.blend_app || self.auto_contrast_on(st))
             && !self.edge.upright()
             && st.cfg.look.glass != GlassKind::Solid
             && st.look.transparency
@@ -518,36 +607,48 @@ impl Overlay {
         let backdrop = Backdrop::Strip { brush, y: r.y, h: r.h };
         Ok(Some(GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st), self.edge.inward(-1.0), st.cfg.look.blur * self.scale)?))
     }
-    /// Upload a fresh mirrored edge strip; only builds the effect brush on the first frame.
-    pub fn set_blend(&mut self, st: &State, p: Pixels) -> Result<()> {
-        if !st.cfg.bar.blend_app || self.edge.upright() || !st.look.transparency || st.cfg.look.glass == GlassKind::Solid {
+    /// Upload a fresh mirrored edge strip and update per-pill adaptive contrast tones.
+    pub fn set_blend(&mut self, st: &State, motion: Motion, p: Pixels) -> Result<()> {
+        let wants_blend = st.cfg.bar.blend_app;
+        let wants_auto = self.auto_contrast_on(st);
+        if (!wants_blend && !wants_auto) || self.edge.upright() || !st.look.transparency || st.cfg.look.glass == GlassKind::Solid {
             return Ok(());
         }
-        let b = Bitmap::new(p.w, p.h, p.bgra);
-        let fresh = self.blend_layer.is_none() || !self.blend_has;
-        if self.blend_layer.is_none() {
-            self.blend_layer = Some(self.gfx.layer()?);
-        }
-        let layer = self.blend_layer.as_ref().unwrap();
-        layer.paint(b.w as f32, b.h as f32, 1.0, |pt| pt.image(&b, pt.area(), 0.0, 1.0))?;
-        if fresh {
-            layer.stretch()?;
-            self.blend_has = true;
-            self.blend_style = self.make_blend_style(st)?;
-            if self.side == Side::Here {
-                if let Some(bs) = &self.blend_style {
-                    if let Some(band) = &self.band {
-                        band.style_with(bs, &st.pal, true)?;
-                        band.flat()?;
-                    }
-                    for (_, s) in &self.bar {
-                        if matches!(s.what, What::Island(_)) {
-                            s.glass.style(bs, &st.pal)?;
-                            s.glass.set_frost(false)?;
+        if wants_blend {
+            if wants_auto {
+                self.blend_pixels = Some((p.w, p.h, p.bgra.clone()));
+            }
+            let b = Bitmap::new(p.w, p.h, p.bgra);
+            let fresh = self.blend_layer.is_none() || !self.blend_has;
+            if self.blend_layer.is_none() {
+                self.blend_layer = Some(self.gfx.layer()?);
+            }
+            let layer = self.blend_layer.as_ref().unwrap();
+            layer.paint(b.w as f32, b.h as f32, 1.0, |pt| pt.image(&b, pt.area(), 0.0, 1.0))?;
+            if fresh {
+                layer.stretch()?;
+                self.blend_has = true;
+                self.blend_style = self.make_blend_style(st)?;
+                if self.side == Side::Here {
+                    if let Some(bs) = &self.blend_style {
+                        if let Some(band) = &self.band {
+                            band.style_with(bs, &st.pal, true)?;
+                            band.flat()?;
+                        }
+                        for (_, s) in &self.bar {
+                            if matches!(s.what, What::Island(_)) {
+                                s.glass.style(bs, s.pal_override.as_ref().unwrap_or(&st.pal))?;
+                                s.glass.set_frost(false)?;
+                            }
                         }
                     }
                 }
             }
+        } else if wants_auto {
+            self.blend_pixels = Some((p.w, p.h, p.bgra));
+        }
+        if wants_auto && self.side == Side::Here {
+            self.apply_pill_tones(st, motion)?;
         }
         Ok(())
     }
@@ -829,6 +930,7 @@ impl Overlay {
         if first {
             self.carry(st, motion, None, |i| self.side.shows(i).then_some(true));
         }
+        note(self.apply_pill_tones(st, motion));
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
 
         // What floats: at most one popover, one sheet, one menu, one tooltip.
@@ -1374,7 +1476,8 @@ impl Overlay {
             let pick = if side == Side::Here { self.blend_style.as_ref().unwrap_or(&self.style) } else { &self.style };
             for (_, s) in &self.bar {
                 if matches!(s.what, What::Island(_)) {
-                    let _ = s.glass.style(pick, &st.pal);
+                    let pal = if side == Side::Here { s.pal_override.as_ref().unwrap_or(&st.pal) } else { &st.pal };
+                    let _ = s.glass.style(pick, pal);
                 }
             }
         }

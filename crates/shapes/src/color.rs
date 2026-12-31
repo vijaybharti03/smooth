@@ -261,6 +261,57 @@ impl Palette {
     }
 }
 
+/// Measure luminance mean and standard deviation across horizontal columns `[x0, x1)` of a BGRA image.
+pub fn slice_luma(bgra: &[u8], w: u32, h: u32, x0: u32, x1: u32) -> Option<(f32, f32)> {
+    if w == 0 || h == 0 || bgra.len() < (w as usize).checked_mul(h as usize)?.checked_mul(4)? {
+        return None;
+    }
+    let start = x0.min(w);
+    let end = x1.max(start.saturating_add(1)).min(w);
+    if start >= end {
+        return None;
+    }
+    let sx = if end - start > 64 { 2 } else { 1 };
+    let sy = if h > 32 { 2 } else { 1 };
+    let (mut sum, mut sum2, mut n) = (0.0f64, 0.0f64, 0u64);
+    let mut y = 0;
+    while y < h {
+        let row = y as usize * w as usize * 4;
+        let mut x = start;
+        while x < end {
+            let i = row + x as usize * 4;
+            let l = Color { r: bgra[i + 2] as f32 / 255.0, g: bgra[i + 1] as f32 / 255.0, b: bgra[i] as f32 / 255.0, a: 1.0 }.luminance() as f64;
+            sum += l;
+            sum2 += l * l;
+            n += 1;
+            x += sx;
+        }
+        y += sy;
+    }
+    if n == 0 {
+        return None;
+    }
+    let mean = sum / n as f64;
+    let var = (sum2 / n as f64 - mean * mean).max(0.0);
+    Some((mean as f32, var.sqrt() as f32))
+}
+
+/// Pick dark vs. light ink with hysteresis and an optional variance scrim for busy or mid-gray glass.
+pub fn adaptive_tone(was_dark: bool, mean: f32, spread: f32, base_tint: f32) -> (bool, f32) {
+    let dark = if was_dark && mean > 0.58 {
+        false
+    } else if !was_dark && mean < 0.42 {
+        true
+    } else {
+        was_dark
+    };
+    let need = ((spread - 0.14) / 0.22).clamp(0.0, 1.0) * 0.32;
+    let mid = (1.0 - ((mean - 0.5).abs() / 0.08).clamp(0.0, 1.0)) * 0.22;
+    let fade = ((0.35 - base_tint) / 0.35).clamp(0.0, 1.0);
+    let scrim = (need.max(mid) * fade).clamp(0.0, 0.35);
+    (dark, scrim)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,5 +399,36 @@ mod tests {
                 assert!(p.on_accent.contrast(p.accent) > 3.0, "hue {h} dark {dark}: {}", p.on_accent.contrast(p.accent));
             }
         }
+    }
+    #[test]
+    fn slice_luma_measures_each_slice_independently() {
+        // Left half black, right half white (4x2 BGRA).
+        let mut bgra = Vec::with_capacity(4 * 2 * 4);
+        for _y in 0..2 {
+            for x in 0..4 {
+                let v = if x < 2 { 0u8 } else { 255u8 };
+                bgra.extend_from_slice(&[v, v, v, 255]);
+            }
+        }
+        let (ml, sl) = slice_luma(&bgra, 4, 2, 0, 2).unwrap();
+        let (mr, sr) = slice_luma(&bgra, 4, 2, 2, 4).unwrap();
+        let (ma, sa) = slice_luma(&bgra, 4, 2, 0, 4).unwrap();
+        assert!(ml < 0.01 && sl < 0.01);
+        assert!(mr > 0.99 && sr < 0.01);
+        assert!((ma - 0.5).abs() < 0.01 && sa > 0.45);
+    }
+    #[test]
+    fn adaptive_tone_flips_with_hysteresis_and_scrims_busy_backgrounds() {
+        // Solid bright background flips dark theme -> light ink with zero scrim.
+        assert_eq!(adaptive_tone(true, 0.92, 0.01, 0.0), (false, 0.0));
+        // Solid dark background flips light theme -> white ink with zero scrim.
+        assert_eq!(adaptive_tone(false, 0.05, 0.01, 0.0), (true, 0.0));
+        // Mid-gray inside hysteresis band preserves current tone without flickering.
+        assert_eq!(adaptive_tone(true, 0.50, 0.02, 0.0).0, true);
+        assert_eq!(adaptive_tone(false, 0.50, 0.02, 0.0).0, false);
+        // Busy high-variance slice at 0% tint adds a soft scrim; higher user tint disables it.
+        let (_, busy_scrim) = adaptive_tone(true, 0.50, 0.40, 0.0);
+        assert!((0.2..=0.35).contains(&busy_scrim), "{busy_scrim}");
+        assert_eq!(adaptive_tone(true, 0.50, 0.40, 0.40).1, 0.0);
     }
 }

@@ -3,6 +3,14 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.7.3
+
+### Added
+
+- **Auto-contrast pill text** (on by default) under Settings → Appearance → Glass: samples the background behind each resting pill independently and flips text, icons and the Start mark between light and dark ink with hysteresis, adding a subtle scrim only on noisy or mid-gray areas when Tint is low.
+- Subtle opposite-tone text and icon halo on crystal-clear glass (when Tint is below 15% and Glass blur is below 6 px) for sharp legibility.
+- The built-in auto-updater now checks releases on `vijaybharti03/smooth` (`smooth.exe` and `smooth-arm64.exe`).
+
 ## 0.7.2
 
 ### Fixed

@@ -500,6 +500,8 @@ pub struct Bar {
     pub stretch_apps: bool,
     /// Mirror the screen edge beside the bar so it blends with maximised apps without covering controls.
     pub blend_app: bool,
+    /// Automatically flip pill text/icons and add a subtle scrim based on the live background behind each pill.
+    pub auto_contrast: bool,
     /// Let any island be dragged and stay where it is dropped instead of snapping back to the centre.
     pub free_place: bool,
     /// Saved horizontal positions (0.0 left edge to 1.0 right edge) when islands are placed freely.
@@ -1168,6 +1170,7 @@ impl Default for Bar {
             apps_align: AppsAlign::Right,
             stretch_apps: true,
             blend_app: true,
+            auto_contrast: true,
             free_place: true,
             positions: BTreeMap::new(),
             smaller_buttons: SmallerButtons::WhenFull,
@@ -1672,11 +1675,13 @@ mod tests {
         assert!(Config::parse("[bar]\nall_screens = false").bar.stretch_apps);
         assert_eq!(Config::parse("[bar]\nall_screens = false").bar.backing, Backing::Always);
         assert!(Config::parse("[bar]\nall_screens = false").bar.blend_app);
+        assert!(Config::parse("[bar]\nall_screens = false").bar.auto_contrast);
         assert!(Config::parse("[bar]\nall_screens = false").bar.reserve_space);
         assert_eq!(Config::parse("[look]\ntint = 0.5").look.blur, 18.0);
         c.look.blur = 28.0;
         c.bar.backing = Backing::Off;
         c.bar.blend_app = false;
+        c.bar.auto_contrast = false;
         assert!(Config::parse("[bar]\nall_screens = false").bar.free_place);
         assert_eq!(Config::parse("[bar]\nall_screens = false").bar.smaller_buttons, SmallerButtons::WhenFull);
         c.bar.floating_panels = true;

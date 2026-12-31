@@ -373,6 +373,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.apps_align",
             "bar.stretch_apps",
             "bar.blend_app",
+            "bar.auto_contrast",
             "bar.free_place",
             "bar.positions",
             "bar.hide",
@@ -606,6 +607,7 @@ fn look(l: &mut List) {
         }
         if st.look.transparency && !cfg.bar.edge.upright() {
             l.toggle(tr("Blend bar with app"), tr("Mirror the screen edge beside the bar without covering controls"), cfg.bar.blend_app, |c| c.bar.blend_app ^= true);
+            l.toggle(tr("Auto-contrast pill text"), tr("Flip text and icons to match what is behind each pill"), cfg.bar.auto_contrast, |c| c.bar.auto_contrast ^= true);
         }
         l.amount(tr("Shadows"), &percent(cfg.look.shadows), cfg.look.shadows / 100.0, Slide::Shadows);
     }

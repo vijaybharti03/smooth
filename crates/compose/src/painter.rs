@@ -333,6 +333,8 @@ pub struct Painter<'a> {
     mirrored: bool,
     /// Texts keep the digits they have.
     verbatim: Cell<bool>,
+    /// Optional subtle opposite-tone shadow/halo behind text and icons on clear glass.
+    halo: Cell<Option<Color>>,
 }
 
 fn c(v: Color) -> D2D1_COLOR_F {
@@ -351,7 +353,11 @@ impl<'a> Painter<'a> {
             dc.SetTransform(&base);
             dc.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         }
-        Self { dc, gfx, base, scale, size, seen: rect(0.0, 0.0, size.0, size.1), clips: vec![], mirrored: false, verbatim: Cell::new(false) }
+        Self { dc, gfx, base, scale, size, seen: rect(0.0, 0.0, size.0, size.1), clips: vec![], mirrored: false, verbatim: Cell::new(false), halo: Cell::new(None) }
+    }
+    /// Draw a subtle opposite-tone shadow/halo under text and icons (for crystal-clear glass).
+    pub fn set_halo(&self, col: Option<Color>) {
+        self.halo.set(col);
     }
     /// Lay everything out from right to left. Who draws goes on counting from the left; only here it is turned around.
     /// Pictures, rings and the letters themselves stay as they are.
@@ -568,6 +574,11 @@ impl<'a> Painter<'a> {
             let _ = l.SetTypography(&sh.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
             // The marks above and below Arabic letters may stick out of a line; its sides are kept by the ellipsis.
             let clip = if rtl && !t.wrap { D2D1_DRAW_TEXT_OPTIONS_NONE } else { D2D1_DRAW_TEXT_OPTIONS_CLIP };
+            if let Some(h) = self.halo.get().filter(|_| t.color.a > 0.2) {
+                if let Some(hb) = self.brush(h.alpha(h.a * t.color.a)) {
+                    self.dc.DrawTextLayout(v2(a.x, a.y + 0.8), &l, &hb, clip);
+                }
+            }
             self.dc.DrawTextLayout(v2(a.x, a.y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT | clip);
         }
     }
@@ -610,6 +621,11 @@ impl<'a> Painter<'a> {
             if sh.old_icons {
                 if let Ok(o) = sh.dwrite.CreateTextLayout(text, &f, grow.w, grow.h).and_then(|l| l.GetOverhangMetrics()) {
                     grow = grow.offset((o.left - o.right) / 2.0, (o.top - o.bottom) / 2.0);
+                }
+            }
+            if let Some(h) = self.halo.get().filter(|_| col.a > 0.2) {
+                if let Some(hb) = self.brush(h.alpha(h.a * col.a)) {
+                    self.dc.DrawText(text, &f, &r(grow.offset(0.0, 0.8)), &hb, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
                 }
             }
             self.dc.DrawText(text, &f, &r(grow), &b, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
