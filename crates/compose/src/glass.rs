@@ -340,6 +340,8 @@ impl Glass {
         let line = self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?;
         line.SetStrokeBrush(&rim)?;
         line.SetStrokeThickness(if p.edge.is_some() { 2.0 } else { 1.0 })?;
+        // Hide the full-width backing bar's rim in normal themes so it does not draw a white line along open windows.
+        self.rim.SetIsVisible(!soft)?;
 
         self.shadow.SetIsVisible(!backing)?;
         let Some(shadow) = &s.shadow else { return self.shadow.SetBrush(None::<&CompositionBrush>) };

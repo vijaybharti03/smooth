@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.7.2
+
+### Fixed
+
+- Removed the white rim border drawn by the full-width backing bar along the bottom edge of open maximised windows in normal themes (Windows High Contrast outlines and pill rims are preserved).
+- Adjusting **Distance from the edge** now immediately updates the blended app-edge strip height and position instead of keeping the previous distance's offset.
+
 ## 0.7.1
 
 ### Fixed

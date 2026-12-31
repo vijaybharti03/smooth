@@ -630,7 +630,7 @@ impl Overlay {
             self.band = Some(b);
         }
         if let Some(b) = &self.band {
-            // Past the edges of the screen, so that its rim only shows towards the windows.
+            // Past the edges of the screen so the strip runs flush to every edge.
             b.move_to(Shape { rect: self.band_place(st, 4.0), radius: 0.0 }, None)?;
             match (whole, b.visible()) {
                 (true, false) => b.fade_in(time)?,

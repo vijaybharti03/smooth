@@ -3646,11 +3646,12 @@ impl App {
             || was.bar.stretch_apps != now.bar.stretch_apps
             || was.bar.backing != now.bar.backing
             || was.bar.blend_app != now.bar.blend_app
+            || was.bar.distance != now.bar.distance
             || was.bar.apps_align != now.bar.apps_align
         {
             self.after(Tick::Restyle, 0);
         }
-        if was.bar.blend_app != now.bar.blend_app || was.look.glass != now.look.glass || was.look.blur != now.look.blur {
+        if was.bar.blend_app != now.bar.blend_app || was.bar.distance != now.bar.distance || was.look.glass != now.look.glass || was.look.blur != now.look.blur {
             self.after(Tick::Blend, 0);
         }
         if now.bar.zone(Island::Wallpaper).is_some() && was.bar.zone(Island::Wallpaper).is_none() {
