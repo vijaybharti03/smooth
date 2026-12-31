@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.7.5
+
+### Fixed
+
+- The full-width backing bar now also adapts its light/dark glass tone with **Auto-contrast pill text**, preventing a bright white strip/border along the bottom of dark maximised windows in Light Mode (and vice versa in Dark Mode).
+- Increased WinHTTP timeouts in the updater (`10s` resolve / `15s` connect & send / `60s` receive) so downloading updates is resilient on slower connections.
+
 ## 0.7.4
 
 ### Fixed

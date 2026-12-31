@@ -247,6 +247,8 @@ pub struct Overlay {
     blend_has: bool,
     blend_pixels: Option<(u32, u32, Vec<u8>)>,
     pill_tones: HashMap<Island, (bool, f32)>,
+    band_tone: Option<(bool, f32)>,
+    band_pal_override: Option<Palette>,
     lens: Lens,
     thumbs: Thumbs,
     thumbs_at: Option<Instant>,
@@ -345,6 +347,8 @@ impl Overlay {
             blend_has: false,
             blend_pixels: None,
             pill_tones: HashMap::new(),
+            band_tone: None,
+            band_pal_override: None,
             lens: Lens::new(gfx)?,
             thumbs: Thumbs::new(show),
             thumbs_at: None,
@@ -459,10 +463,13 @@ impl Overlay {
         }
         if !self.auto_contrast_on(st) || solid {
             self.pill_tones.clear();
+            self.band_tone = None;
+            self.band_pal_override = None;
             for (_, s) in &mut self.bar {
                 s.clear_tone();
             }
         } else if self.blend_pixels.is_some() {
+            self.band_pal_override = self.compute_band_tone(st);
             let rects: Vec<(Island, Rect)> = self.bar.iter().filter(|(_, s)| matches!(s.what, What::Island(_))).map(|(i, s)| (*i, s.rect)).collect();
             let tones: Vec<(Island, Option<(Palette, Option<Color>)>)> = rects.into_iter().map(|(i, r)| (i, self.compute_tone(st, i, r))).collect();
             for (i, tone) in tones {
@@ -491,7 +498,7 @@ impl Overlay {
             done = done.and(s.redo(&cx, &self.style));
         }
         if let Some(b) = &self.band {
-            b.style_with(bar_style, &st.pal, true)?;
+            b.style_with(bar_style, self.band_pal(st), true)?;
             b.flat()?;
         }
         for (_, s) in &self.bar {
@@ -540,15 +547,46 @@ impl Overlay {
         let halo = (st.cfg.look.tint < 0.15 && st.cfg.look.blur < 6.0).then_some(if dark { Color::BLACK.alpha(0.55) } else { Color::WHITE.alpha(0.65) });
         Some((pal, halo))
     }
+    fn band_pal<'a>(&'a self, st: &'a State) -> &'a Palette {
+        if self.side == Side::Here {
+            self.band_pal_override.as_ref().unwrap_or(&st.pal)
+        } else {
+            &st.pal
+        }
+    }
+    fn compute_band_tone(&mut self, st: &State) -> Option<Palette> {
+        if !self.auto_contrast_on(st) || self.side != Side::Here {
+            return None;
+        }
+        let (pw, ph, bgra) = self.blend_pixels.as_ref()?;
+        let (mean, spread) = smooth_core::color::slice_luma(bgra, *pw, *ph, 0, *pw)?;
+        let was_dark = self.band_tone.map_or(st.pal.dark, |t| t.0);
+        let (dark, raw_scrim) = smooth_core::color::adaptive_tone(was_dark, mean, spread, st.cfg.look.tint);
+        let scrim = (raw_scrim * 20.0).round() / 20.0;
+        self.band_tone = Some((dark, scrim));
+        let strength = st.cfg.look.tint.max(scrim);
+        Some(Self::pill_palette(st, dark, strength))
+    }
     fn apply_pill_tones(&mut self, st: &State, motion: Motion) -> Result<()> {
         if !self.auto_contrast_on(st) || self.side != Side::Here || self.blend_pixels.is_none() {
             return Ok(());
         }
+        let next_band = self.compute_band_tone(st);
+        let band_changed = self.band_pal_override != next_band;
+        self.band_pal_override = next_band;
         let rects: Vec<(Island, Rect)> = self.bar.iter().filter(|(_, s)| matches!(s.what, What::Island(_))).map(|(i, s)| (*i, s.rect)).collect();
         let tones: Vec<(Island, Option<(Palette, Option<Color>)>)> = rects.into_iter().map(|(i, r)| (i, self.compute_tone(st, i, r))).collect();
         let bar_style = self.blend_style.as_ref().unwrap_or(&self.style);
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         let mut done = Ok(());
+        if band_changed {
+            if let Some(band) = &self.band {
+                let pal = self.band_pal_override.as_ref().unwrap_or(&st.pal);
+                if let Err(e) = band.style_with(bar_style, pal, true).and_then(|()| band.flat()) {
+                    done = Err(e);
+                }
+            }
+        }
         for (i, tone) in tones {
             if let Some((_, s)) = self.bar.iter_mut().find(|(id, _)| *id == i) {
                 let (pal, halo) = match tone {
@@ -632,7 +670,7 @@ impl Overlay {
                 if self.side == Side::Here {
                     if let Some(bs) = &self.blend_style {
                         if let Some(band) = &self.band {
-                            band.style_with(bs, &st.pal, true)?;
+                            band.style_with(bs, self.band_pal(st), true)?;
                             band.flat()?;
                         }
                         for (_, s) in &self.bar {
@@ -725,7 +763,7 @@ impl Overlay {
         let bar_style = if self.side == Side::Here { self.blend_style.as_ref().unwrap_or(&self.style) } else { &self.style };
         if whole && self.band.is_none() {
             let b = Glass::new(&self.gfx, (self.m.w as f32, self.m.h as f32))?;
-            b.style_with(bar_style, &st.pal, true)?;
+            b.style_with(bar_style, self.band_pal(st), true)?;
             b.flat()?;
             self.bars.Children()?.InsertAtBottom(&b.root)?;
             self.band = Some(b);
@@ -1465,7 +1503,8 @@ impl Overlay {
         if let Some(band) = &self.band {
             if self.blend_style.is_some() && (was == Side::Here || side == Side::Here) {
                 let pick = if side == Side::Here { self.blend_style.as_ref().unwrap_or(&self.style) } else { &self.style };
-                let _ = band.style_with(pick, &st.pal, true);
+                let pal = if side == Side::Here { self.band_pal_override.as_ref().unwrap_or(&st.pal) } else { &st.pal };
+                let _ = band.style_with(pick, pal, true);
                 let _ = band.flat();
             }
             if !self.whole(st) {
